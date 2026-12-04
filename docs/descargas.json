@@ -1,22 +1,22 @@
 {
-  "generado": "2026-12-03T14:26:29.334Z",
+  "generado": "2026-12-04T20:17:19.718Z",
   "resumen": {
     "humanasHastaHoy": {
       "npm": 1074,
       "github": 170
     },
     "estaSemana": {
-      "desde": "2026-11-26",
-      "npm": 95,
+      "desde": "2026-11-27",
+      "npm": 60,
       "github": 2
     },
     "sinContador": {
-      "brew": 19,
-      "scoop": 70
+      "brew": 13,
+      "scoop": 61
     },
     "llegaron": 4,
     "estrellas": 11,
-    "cobertura": "faltan 2 de 79 días",
+    "cobertura": "faltan 2 de 80 días",
     "nota": "npm publica sus números con uno o dos días de atraso; los últimos dos días siempre están incompletos."
   },
   "npm": {
@@ -524,6 +524,12 @@
       },
       {
         "dia": "2026-12-03",
+        "descargas": 0,
+        "publicaciones": 0,
+        "humanas": 0
+      },
+      {
+        "dia": "2026-12-04",
         "descargas": 0,
         "publicaciones": 0,
         "humanas": 0
@@ -1158,14 +1164,9 @@
   "interes": {
     "nota": "Nada de esto es una instalación. Es quién llegó, de dónde, y el único rastro que dejan brew y scoop.",
     "vistas": {
-      "total": 19,
+      "total": 21,
       "unicos": 4,
       "dias": [
-        {
-          "dia": "2026-11-19",
-          "vistas": 0,
-          "unicos": 0
-        },
         {
           "dia": "2026-11-20",
           "vistas": 0,
@@ -1230,14 +1231,19 @@
           "dia": "2026-12-02",
           "vistas": 0,
           "unicos": 0
+        },
+        {
+          "dia": "2026-12-03",
+          "vistas": 2,
+          "unicos": 1
         }
       ]
     },
     "referentes": [
       {
         "sitio": "github.com",
-        "vistas": 1,
-        "unicos": 1
+        "vistas": 2,
+        "unicos": 2
       }
     ],
     "estrellas": {
@@ -1280,18 +1286,11 @@
     "canalesSinContador": {
       "brew": {
         "repo": "legiosai/homebrew-tap",
-        "total": 26,
-        "unicos": 19,
-        "enDiasSinRelease": 19,
+        "total": 17,
+        "unicos": 13,
+        "enDiasSinRelease": 13,
         "diasSinRelease": 14,
         "dias": [
-          {
-            "dia": "2026-11-19",
-            "clones": 11,
-            "unicos": 7,
-            "huboRelease": false,
-            "quietos": 7
-          },
           {
             "dia": "2026-11-20",
             "clones": 1,
@@ -1382,23 +1381,23 @@
             "unicos": 2,
             "huboRelease": false,
             "quietos": 2
+          },
+          {
+            "dia": "2026-12-03",
+            "clones": 2,
+            "unicos": 1,
+            "huboRelease": false,
+            "quietos": 1
           }
         ]
       },
       "scoop": {
         "repo": "legiosai/scoop-bucket",
-        "total": 79,
-        "unicos": 70,
-        "enDiasSinRelease": 70,
+        "total": 63,
+        "unicos": 61,
+        "enDiasSinRelease": 61,
         "diasSinRelease": 14,
         "dias": [
-          {
-            "dia": "2026-11-19",
-            "clones": 19,
-            "unicos": 12,
-            "huboRelease": false,
-            "quietos": 12
-          },
           {
             "dia": "2026-11-20",
             "clones": 5,
@@ -1489,6 +1488,13 @@
             "unicos": 5,
             "huboRelease": false,
             "quietos": 5
+          },
+          {
+            "dia": "2026-12-03",
+            "clones": 3,
+            "unicos": 3,
+            "huboRelease": false,
+            "quietos": 3
           }
         ]
       }
@@ -1500,8 +1506,8 @@
   },
   "huecos": {
     "desde": "2026-09-16",
-    "esperados": 79,
-    "anotados": 77,
+    "esperados": 80,
+    "anotados": 78,
     "faltan": [
       "2026-10-05",
       "2026-11-30"
@@ -1890,6 +1896,11 @@
     },
     {
       "fecha": "2026-12-03",
+      "npm": 1074,
+      "github": 170
+    },
+    {
+      "fecha": "2026-12-04",
       "npm": 1074,
       "github": 170
     }
