@@ -1,18 +1,18 @@
 {
-  "generado": "2026-12-08T01:13:38.329Z",
+  "generado": "2026-12-08T23:04:02.667Z",
   "resumen": {
     "humanasHastaHoy": {
-      "npm": 1172,
+      "npm": 1198,
       "github": 186
     },
     "estaSemana": {
       "desde": "2026-12-01",
-      "npm": 132,
+      "npm": 158,
       "github": 16
     },
     "sinContador": {
-      "brew": 10,
-      "scoop": 55
+      "brew": 8,
+      "scoop": 54
     },
     "llegaron": 4,
     "estrellas": 11,
@@ -20,8 +20,8 @@
     "nota": "npm publica sus números con uno o dos días de atraso; los últimos dos días siempre están incompletos."
   },
   "npm": {
-    "total": 6053,
-    "enDiasSinPublicar": 1172,
+    "total": 6079,
+    "enDiasSinPublicar": 1198,
     "porPublicacion": 174,
     "dias": [
       {
@@ -260,9 +260,9 @@
       },
       {
         "dia": "2026-10-20",
-        "descargas": 0,
+        "descargas": 8,
         "publicaciones": 0,
-        "humanas": 0
+        "humanas": 8
       },
       {
         "dia": "2026-10-21",
@@ -548,9 +548,9 @@
       },
       {
         "dia": "2026-12-07",
-        "descargas": 0,
+        "descargas": 18,
         "publicaciones": 0,
-        "humanas": 0
+        "humanas": 18
       },
       {
         "dia": "2026-12-08",
@@ -1188,14 +1188,9 @@
   "interes": {
     "nota": "Nada de esto es una instalación. Es quién llegó, de dónde, y el único rastro que dejan brew y scoop.",
     "vistas": {
-      "total": 14,
+      "total": 12,
       "unicos": 4,
       "dias": [
-        {
-          "dia": "2026-11-23",
-          "vistas": 3,
-          "unicos": 1
-        },
         {
           "dia": "2026-11-24",
           "vistas": 0,
@@ -1260,6 +1255,11 @@
           "dia": "2026-12-06",
           "vistas": 0,
           "unicos": 0
+        },
+        {
+          "dia": "2026-12-07",
+          "vistas": 1,
+          "unicos": 1
         }
       ]
     },
@@ -1310,18 +1310,11 @@
     "canalesSinContador": {
       "brew": {
         "repo": "legiosai/homebrew-tap",
-        "total": 13,
-        "unicos": 10,
-        "enDiasSinRelease": 10,
+        "total": 11,
+        "unicos": 8,
+        "enDiasSinRelease": 8,
         "diasSinRelease": 14,
         "dias": [
-          {
-            "dia": "2026-11-23",
-            "clones": 2,
-            "unicos": 2,
-            "huboRelease": false,
-            "quietos": 2
-          },
           {
             "dia": "2026-11-24",
             "clones": 0,
@@ -1412,23 +1405,23 @@
             "unicos": 0,
             "huboRelease": false,
             "quietos": 0
+          },
+          {
+            "dia": "2026-12-07",
+            "clones": 0,
+            "unicos": 0,
+            "huboRelease": false,
+            "quietos": 0
           }
         ]
       },
       "scoop": {
         "repo": "legiosai/scoop-bucket",
-        "total": 57,
-        "unicos": 55,
-        "enDiasSinRelease": 55,
+        "total": 56,
+        "unicos": 54,
+        "enDiasSinRelease": 54,
         "diasSinRelease": 14,
         "dias": [
-          {
-            "dia": "2026-11-23",
-            "clones": 4,
-            "unicos": 4,
-            "huboRelease": false,
-            "quietos": 4
-          },
           {
             "dia": "2026-11-24",
             "clones": 5,
@@ -1519,6 +1512,13 @@
             "unicos": 4,
             "huboRelease": false,
             "quietos": 4
+          },
+          {
+            "dia": "2026-12-07",
+            "clones": 3,
+            "unicos": 3,
+            "huboRelease": false,
+            "quietos": 3
           }
         ]
       }
@@ -1941,7 +1941,7 @@
     },
     {
       "fecha": "2026-12-08",
-      "npm": 1172,
+      "npm": 1198,
       "github": 186
     }
   ]
