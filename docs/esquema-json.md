@@ -32,6 +32,7 @@ exists to avoid.
   "plataforma": "linux",                   // process.platform
   "ventanaDias": 7,                        // the local-usage window, --dias
   "apariencia": "basica",                  // how the GNOME panel is drawn: basica | minimalista
+  "idioma": "es",                          // the language of this JSON's phrases: es | en
   "frenaPrimero": { … },                   // which account blocks you first. null if none has a number
   "perfiles": [ … ]                        // one per ACCOUNT, not per machine
 }
@@ -310,6 +311,15 @@ once, like `frenaPrimero`: the GNOME indicator reads it to pick the view, and
 any other renderer may ignore it. Missing or unknown values mean `basica`, so a
 consumer that predates the field draws what it always drew. Added after 0.1.23;
 `esquema` stays 1.
+
+### `idioma` — which language to draw labels in
+
+`es` or `en`: the language the phrases in this JSON came out in, already
+resolved. In order: `--idioma=` or `QM_IDIOMA`, then the language saved with
+`qm --fijar-idioma=` (in `~/.config/quartermaster/config.json`), then
+`--idioma-defecto=` (what a panel asks for when the user chose nothing), then
+Spanish. A renderer with labels of its own draws them in this language instead
+of deciding by itself; waybar does. `esquema` stays 1.
 
 ### `vencida` — the number is from a window that already closed
 

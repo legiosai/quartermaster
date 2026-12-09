@@ -15,6 +15,19 @@ out unless they changed what you see.
 
 ---
 
+## Unreleased
+
+### Added
+
+- **Choose the language once, for the terminal and waybar.** `qm --fijar-idioma=es`
+  (or `en`) saves the language in `~/.config/quartermaster/config.json`, and
+  `auto` goes back to the locale. The waybar module used to be English only,
+  with no way to change it; it now draws its labels and dates in the language
+  `qm --json` reports in the new `idioma` field. Nothing changes if you set
+  nothing: waybar stays in English. `QM_IDIOMA` and `--idioma=` still win.
+
+---
+
 ## v0.1.31 — 2026-12-09
 
 ### Changed

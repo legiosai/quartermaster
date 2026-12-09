@@ -27,7 +27,7 @@ _qm() {
     --cuenta= --redactado --breve --statusline --todas --mejor --aviso
     --idioma= --solo= --ocultar= --sin-codex --sin-antigravity --version
     --calentar --cuentas= --calentar-codex --diagnostico --desglose --apariencia=
-    --help'
+    --fijar-idioma= --idioma-defecto= --help'
 
   # Después de `--` viene un comando (`qm --mejor -- claude`): eso no es de qm.
   local i
@@ -63,8 +63,11 @@ _qm() {
     --cuenta=*)
       COMPREPLY=($(compgen -P "$prefijo" -W "$(_qm_cuentas)" -- "${palabra#*=}"))
       ;;
-    --idioma=*)
+    --idioma=* | --idioma-defecto=*)
       COMPREPLY=($(compgen -P "$prefijo" -W $'es\nen' -- "${palabra#*=}"))
+      ;;
+    --fijar-idioma=*)
+      COMPREPLY=($(compgen -P "$prefijo" -W $'es\nen\nauto' -- "${palabra#*=}"))
       ;;
     --apariencia=*)
       COMPREPLY=($(compgen -P "$prefijo" -W $'basica\nminimalista' -- "${palabra#*=}"))

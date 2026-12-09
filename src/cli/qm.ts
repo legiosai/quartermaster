@@ -51,9 +51,9 @@ import { correrMejor } from './mejor.ts';
 import { correrAviso } from './aviso.ts';
 import { UMBRAL_POR_DEFECTO } from '../core/aviso.ts';
 import { decidirConsulta } from '../core/pedir.ts';
-import { idiomaPedido, tr } from '../core/idioma.ts';
+import { idioma, idiomaPedido, tr } from '../core/idioma.ts';
 import { diagnostico } from './diagnostico.ts';
-import { APARIENCIAS, cuentaPedida, esApariencia, guardarApariencia, leerConfigUsuario, RUTA_CONFIG, seleccionar, type Config } from '../core/config.ts';
+import { APARIENCIAS, cuentaPedida, esApariencia, guardarApariencia, guardarIdioma, leerConfigUsuario, RUTA_CONFIG, seleccionar, type Config } from '../core/config.ts';
 import {
   DIAS_DORMIDA,
   elQueFrena,
@@ -132,6 +132,18 @@ const CODEX_FRESCO_MS = 5 * 60_000;
 // `--idioma=es|en` es lo mismo que QM_IDIOMA, para una sola corrida.
 const idiomaArg = process.argv.find((a) => a.startsWith('--idioma='))?.slice('--idioma='.length).trim().toLowerCase();
 if (idiomaArg === 'es' || idiomaArg === 'en') process.env['QM_IDIOMA'] = idiomaArg;
+// Después, el idioma guardado con `qm --fijar-idioma=`: elegido una vez, vale
+// para la terminal y para todos los paneles. Pierde contra QM_IDIOMA y
+// `--idioma=`, que se piden para una corrida o una sesión puntual.
+if (idiomaPedido() === null) {
+  const guardado = leerConfigUsuario().idioma;
+  if (guardado !== undefined) process.env['QM_IDIOMA'] = guardado;
+}
+// `--idioma-defecto=` es lo que pide un panel que tiene sus rótulos en ese
+// idioma: vale sólo si nadie eligió otro. Así waybar sigue en inglés para
+// quien no tocó nada, y en castellano para quien lo fijó.
+const idiomaDefecto = process.argv.find((a) => a.startsWith('--idioma-defecto='))?.slice('--idioma-defecto='.length).trim().toLowerCase();
+if (idiomaPedido() === null && (idiomaDefecto === 'es' || idiomaDefecto === 'en')) process.env['QM_IDIOMA'] = idiomaDefecto;
 // El JSON lo leen los cuatro paneles, que tienen sus propios rótulos en
 // castellano y dibujan las frases del JSON al lado (`frase`, `nombre`,
 // `credencial`, `porque`). Un panel con la mitad de las palabras en cada idioma
@@ -192,6 +204,10 @@ const ayuda = (): string =>
   qm --idioma=es|en   el idioma de esta corrida. Por defecto sale del locale
                       (LANG); QM_IDIOMA hace lo mismo para siempre. El JSON
                       queda en castellano salvo que se pida otro a propósito
+  qm --fijar-idioma=es|en|auto  el idioma de la terminal y de waybar, guardado
+                      en la config. auto vuelve al locale. Sin valor, dice cuál hay
+  qm --idioma-defecto=es|en  para paneles: ese idioma salvo que el usuario
+                      haya fijado otro (--fijar-idioma, QM_IDIOMA, --idioma)
   qm --solo=a,b       mostrar SÓLO esas cuentas (personal, teams, codex…)
   qm --ocultar=a,b    mostrar todas menos esas
   qm --apariencia=minimalista  cómo se ve el panel de GNOME: basica (el de
@@ -252,6 +268,11 @@ resto de los perfiles — la cuota igual se lee, porque sale del disco.`,
   qm --idioma=es|en   the language for this run. By default it comes from the
                       locale (LANG); QM_IDIOMA does the same for good. JSON
                       stays in Spanish unless another language is asked for
+  qm --fijar-idioma=es|en|auto  the language of the terminal and of waybar,
+                      saved in the config. auto goes back to the locale. With
+                      no value, says which one is set
+  qm --idioma-defecto=es|en  for panels: that language unless the user chose
+                      another (--fijar-idioma, QM_IDIOMA, --idioma)
   qm --solo=a,b       show ONLY those accounts (personal, teams, codex…)
   qm --ocultar=a,b    show all but those
   qm --apariencia=minimalista  how the GNOME panel looks: basica (the usual
@@ -335,6 +356,9 @@ function parsearArgs(argv: readonly string[]): Opciones | string {
       // Ya se aplicó arriba de todo; acá sólo se valida.
       const v = a.slice('--idioma='.length).trim().toLowerCase();
       if (v !== 'es' && v !== 'en') return tr(`--idioma espera es o en, no "${v}"`, `--idioma expects es or en, not "${v}"`);
+    } else if (a.startsWith('--idioma-defecto=')) {
+      const v = a.slice('--idioma-defecto='.length).trim().toLowerCase();
+      if (v !== 'es' && v !== 'en') return tr(`--idioma-defecto espera es o en, no "${v}"`, `--idioma-defecto expects es or en, not "${v}"`);
     } else if (a === '-h' || a === '--help') return ayuda();
     // Lo primero que tipea todo el mundo, y lo primero que se pide en un bug
     // report. Salía «opción desconocida» con código 2.
@@ -1271,6 +1295,9 @@ function comoJson(filas: readonly FilaPerfil[], o: Opciones): unknown {
     // Cómo quiere ver el panel el usuario. Lo usa el indicador de GNOME para
     // elegir la vista; las demás superficies lo pueden ignorar.
     apariencia: configEfectiva().apariencia ?? 'basica',
+    // En qué idioma vienen las frases de este JSON, ya resuelto: un panel que
+    // tiene rótulos propios los dibuja en este idioma y no decide nada.
+    idioma: idioma(),
     // QUIÉN ENCABEZA, ya resuelto.
     //
     // Antes no estaba, y la consecuencia era medible: la elección del perfil
@@ -1445,6 +1472,38 @@ function maximo(filas: readonly FilaPerfil[], o: Opciones): number {
       console.log(tr(
         `apariencia: ${valor} · guardada en ${RUTA_CONFIG.split(homedir()).join('~')}\nEl panel de GNOME la toma en la próxima lectura; las otras superficies todavía no la usan.`,
         `look: ${valor} · saved in ${RUTA_CONFIG.split(homedir()).join('~')}\nThe GNOME panel picks it up on its next reading; the other surfaces don't use it yet.`,
+      ));
+      await salir(0);
+    }
+  }
+}
+
+// --fijar-idioma: igual que --apariencia, guarda y termina. Sin valor dice cuál hay.
+{
+  const a = process.argv.slice(2).find((x) => x === '--fijar-idioma' || x.startsWith('--fijar-idioma='));
+  if (a !== undefined) {
+    const valor = a.includes('=') ? a.slice('--fijar-idioma='.length).trim().toLowerCase() : null;
+    if (valor === null) {
+      console.log(`${leerConfigUsuario().idioma ?? 'auto'}  (es | en | auto)`);
+      await salir(0);
+    } else if (valor !== 'es' && valor !== 'en' && valor !== 'auto') {
+      console.error(tr(
+        `qm: no conozco el idioma «${valor}». Los que hay: es, en, auto`,
+        `qm: unknown language «${valor}». The ones there are: es, en, auto`,
+      ));
+      await salir(2);
+    } else {
+      try {
+        guardarIdioma(valor);
+      } catch (e) {
+        console.error(`qm: ${(e as Error).message}`);
+        await salir(1);
+      }
+      if (valor !== 'auto') process.env['QM_IDIOMA'] = valor;
+      else delete process.env['QM_IDIOMA'];
+      console.log(tr(
+        `idioma: ${valor} · guardado en ${RUTA_CONFIG.split(homedir()).join('~')}\nLo toman la terminal y waybar desde la próxima lectura.`,
+        `language: ${valor} · saved in ${RUTA_CONFIG.split(homedir()).join('~')}\nThe terminal and waybar pick it up on their next reading.`,
       ));
       await salir(0);
     }
