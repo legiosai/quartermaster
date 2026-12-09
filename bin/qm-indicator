@@ -267,7 +267,7 @@ def renglones_presupuesto(pre: dict, nombre: str | None = None) -> list[str]:
     número se perdía en los puntos suspensivos.
     """
     if pre.get("estado") != "ok":
-        return [f"presupuesto: {pre['motivo']}"] if pre.get("motivo") else []
+        return [f"Budget · {pre['motivo']}"] if pre.get("motivo") else []
     # Con el nombre de la barra pegado, como en el terminal y en el tablero: la
     # tarjeta muestra tres ventanas y el número reparte UNA, y sin decir cuál
     # queda un 24.1 que no cierra con ninguno de los tres porcentajes de arriba.
@@ -277,17 +277,17 @@ def renglones_presupuesto(pre: dict, nombre: str | None = None) -> list[str]:
     # medición y la resta ya hecha por el núcleo. Restar de `porDia` contaba dos
     # veces lo gastado hoy. Los de antes quedan para un qm anterior.
     por_dia_hoy = pre.get("porDiaHoy", pre.get("porDia")) or 0
-    dia = f"podés gastar {por_dia_hoy:.1f} %/día" + (f" · {barra}" if barra else "")
+    dia = f"you can spend {por_dia_hoy:.1f} %/day" + (f" · {barra}" if barra else "")
     gastado, restante = pre.get("gastadoHoy"), pre.get("restanteHoy")
     if gastado is not None and restante is not None:
-        return [dia, f"gastaste {gastado:.1f} % hoy · te queda {restante:.1f} %"]
+        return [dia, f"spent {gastado:.1f} % today · {restante:.1f} % left"]
     medido, desde = pre.get("gastadoMedido"), hora_local(pre.get("medidoDesde"))
     if medido is not None and desde is not None:
         queda = pre.get("restanteMedido")
         if queda is None:
             queda = max(0.0, por_dia_hoy - medido)
-        return [dia, f"gastaste {medido:.1f} % desde las {desde} · te queda {queda:.1f} %"]
-    return [dia, f"de acá a medianoche te toca {pre.get('quedaHoy', 0):.1f} %"]
+        return [dia, f"spent {medido:.1f} % since {desde} · {queda:.1f} % left"]
+    return [dia, f"{pre.get('quedaHoy', 0):.1f} % is yours until midnight"]
 
 
 def nombre_ventana(v: dict) -> str:
@@ -451,14 +451,14 @@ def edad_de_barra(v: dict) -> str | None:
     if s is None:
         return None
     e = max(0, -s)
-    return f"leída hace {duracion(e)}" + (" · vieja" if e >= VIEJO_SEGUNDOS else "")
+    return f"Read {duracion(e)} ago" + (" · stale" if e >= VIEJO_SEGUNDOS else "")
 
 
 def reinicio(segundos: int | None) -> str:
     """«reinicia en vencido» no es castellano. Cuando ya pasó, se dice que pasó."""
     if segundos is None:
         return ""
-    return "reinicio vencido" if segundos < 0 else f"reinicia en {duracion(segundos)}"
+    return "Reset passed" if segundos < 0 else f"resets in {duracion(segundos)}"
 
 
 class Tema:
@@ -668,45 +668,45 @@ class Pluma:
         return self.caja(texto, px, peso).get_baseline() / Pango.SCALE
 
 
-def glifo_producto(cr, producto: str, color, x: float, y: float, lado: float) -> None:
-    """La marca de cada producto, dibujada: ni Claude ni Codex tienen ícono en
-    ningún tema. El asterisco es la forma de la de Claude; los chevrones, código.
-    """
-    cx, cy = x + lado / 2, y + lado / 2
+def cargar_marcas():
+    raiz = Path(__file__).resolve().parent.parent
+    for base in (raiz / "dist/render/dashboard", raiz / "src/render/dashboard"):
+        try:
+            index = json.loads((base / "providers.json").read_text())
+            return index, cairo.ImageSurface.create_from_png(str(base / "providers.png"))
+        except (OSError, ValueError, cairo.Error):
+            continue
+    return {"marks": {}, "products": {}}, None
+
+
+MARCAS, ATLAS = cargar_marcas()
+
+
+def marca_de(p):
+    producto = p.get("producto") or "claude"
+    ids = (p.get("plan"), p.get("perfil")) if producto == "opencode" else (MARCAS["products"].get(producto, producto),)
+    return next((str(x).strip().lower() for x in ids if str(x).strip().lower() in MARCAS["marks"]), None)
+
+
+def glifo_producto(cr, producto, color, x, y, lado):
+    index = MARCAS["marks"].get(producto)
+    if index is None or ATLAS is None:
+        return
+    if TEMA.oscuro and index == MARCAS["marks"].get("zai"):
+        index = MARCAS["marks"]["zai-dark"]
+    celda = MARCAS["cell"]
     cr.save()
-    cr.set_line_width(1.3)
-    cr.set_line_cap(cairo.LINE_CAP_ROUND)
-    _color(cr, color)
-    if producto == "opencode":
-        r0 = lado * 0.34
-        cr.move_to(cx, cy - r0)
-        cr.line_to(cx + r0, cy)
-        cr.line_to(cx, cy + r0)
-        cr.line_to(cx - r0, cy)
-        cr.close_path()
-    elif producto == "codex":
-        a, hueco = lado * 0.30, lado * 0.20
-        cr.move_to(cx - hueco, cy - a)
-        cr.line_to(cx - hueco - a * 0.85, cy)
-        cr.line_to(cx - hueco, cy + a)
-        cr.move_to(cx + hueco, cy - a)
-        cr.line_to(cx + hueco + a * 0.85, cy)
-        cr.line_to(cx + hueco, cy + a)
-    else:
-        r0 = lado * 0.36
-        for k in range(3):
-            ang = k * math.pi / 3
-            cr.move_to(cx + r0 * math.cos(ang), cy + r0 * math.sin(ang))
-            cr.line_to(cx - r0 * math.cos(ang), cy - r0 * math.sin(ang))
-    cr.stroke()
+    cr.translate(x, y)
+    cr.scale(lado/celda, lado/celda)
+    cr.rectangle(0, 0, celda, celda)
+    cr.clip()
+    cr.set_source_rgb(*((1,1,1) if TEMA.oscuro else (0,0,0)))
+    cr.mask_surface(ATLAS, -(index % MARCAS["columns"])*celda, -(index // MARCAS["columns"])*celda)
     cr.restore()
 
 
-# ── lo que se dibuja de cada cuenta ──────────────────────────────────────
-# La escala de letra del panel completo: 9.5 los rótulos en mayúscula, 11 la
-# letra chica, 12.5 el cuerpo, 14 el nombre de la cuenta y 24 la cifra de
-# arriba. Eran nueve tamaños distintos y ninguno mandaba.
-DIAS = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
+
+DIAS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
 def cuando_local(iso: str | None) -> str | None:
@@ -741,9 +741,9 @@ def etiqueta_de(v: dict) -> str:
     """
     clave, grupo, alcance = v.get("clave") or "", v.get("grupo"), v.get("alcance")
     if grupo == "session" or clave in ("session", "five_hour"):
-        base = "Sesión"
+        base = "Session"
     elif grupo == "weekly" or clave.startswith("weekly") or clave == "seven_day":
-        base = "Semanal"
+        base = "Weekly"
     else:
         return nombre_ventana(v)
     return f"{base} ({alcance})" if alcance else base
@@ -893,14 +893,14 @@ class VistaCuenta:
 
     def __init__(self, p: dict, indice_color: int) -> None:
         cuota = p.get("cuota") or {}
-        self.producto = p.get("producto") or "claude"
+        self.producto = marca_de(p)
         self.indice_color = indice_color
         self.titulo = corto(p.get("perfil") or "?")
         self.cuenta = p.get("cuenta")
         # planNombre es el que se dibuja; `plan` queda para un qm anterior.
         self.plan = p.get("planNombre") or p.get("plan")
         self.hay_numero = cuota.get("estado") == "ok"
-        self.frase = None if self.hay_numero else (cuota.get("frase") or "sin cuota")
+        self.frase = None if self.hay_numero else (cuota.get("frase") or "No quota reading")
         self.historia = [
             (m["t"], m["porcentaje"])
             for m in (cuota.get("historia") or [])
@@ -931,24 +931,24 @@ class VistaCuenta:
                                   v.get("preocupa", False) or (choca and es_la_que_frena(v))),
                 "activa": bool(v.get("activa")),
                 "frena": es_la_que_frena(v),
-                "reinicio": None if seg is None else ("vencido" if seg < 0 else duracion(seg)),
+                "reinicio": None if seg is None else ("Expired" if seg < 0 else duracion(seg)),
                 # Lo que se dibuja abajo del medidor: la edad propia de la
                 # barra, si la tiene.
                 "edad": edad_barra,
-                "vieja": bool(edad_barra and edad_barra.endswith("· vieja")),
+                "vieja": bool(edad_barra and edad_barra.endswith("· stale")),
             })
 
         self.ritmo = None
         if sube:
             seg = faltan(proy.get("techo"))
             # Una proyección con el techo en el pasado ya no proyecta nada: se
-            # leía «100 % en vencido», que no quiere decir nada. Cuando ya
+            # leía «100 % in vencido», que no quiere decir nada. Cuando ya
             # tocaste el techo la pregunta es cuándo te liberás, y ésa la
             # contesta la cabecera.
             if seg is not None and seg > 0:
-                self.ritmo = (f"{proy.get('ritmoPuntosPorHora', 0):.1f} pts/h · 100 % en "
+                self.ritmo = (f"{proy.get('ritmoPuntosPorHora', 0):.1f} pts/h · 100 % in "
                               f"{duracion(seg)}"
-                              + (" — antes del reinicio" if choca else ""))
+                              + (" · before reset" if choca else ""))
         self.ritmo_rojo = choca
         self.futuro = self._hacia_donde(proy, frena, choca) if self.ritmo else None
 
@@ -973,10 +973,10 @@ class VistaCuenta:
         if self.hay_numero:
             if edad is not None:
                 self.vieja = edad >= VIEJO_SEGUNDOS
-                self.leida = f"leída hace {duracion(edad)}" + (" · vieja" if self.vieja else "")
+                self.leida = f"Read {duracion(edad)} ago" + (" · stale" if self.vieja else "")
             cada = cada_cuanto(self.historia)
             if cada is not None:
-                self.cada = f"cada ~{duracion(int(cada))}"
+                self.cada = f"every ~{duracion(int(cada))}"
 
         # Por qué esta cuenta quedó al fondo y no encabeza. El núcleo ya lo
         # resolvió y lo escribió en palabras; acá sólo se dibuja. Una cuenta
@@ -984,7 +984,7 @@ class VistaCuenta:
         rel = p.get("relevancia") or {}
         self.dormida = None
         if rel.get("dormida"):
-            self.dormida = "dormida: " + " · ".join(rel.get("porque") or [])
+            self.dormida = "Inactive · " + " · ".join(rel.get("porque") or [])
 
     def _hacia_donde(self, proy: dict, frena: dict | None, choca: bool) -> dict | None:
         """La proyección, en la forma en que se dibuja a continuación de la curva.
@@ -1044,8 +1044,8 @@ class VistaCuenta:
             return None
         ts = [t for t, _ in self.historia]
         horas = (max(ts) - min(ts)) / 3_600_000
-        return ("sin cambios en la última hora" if horas < 1
-                else f"sin cambios en las últimas {horas:.1f} h")
+        return ("No change in the last hour" if horas < 1
+                else f"No change in the last {horas:.1f} h")
 
     def medir(self, pluma: Pluma) -> float:
         return self._recorrer(pluma, None, 0.0)
@@ -1267,12 +1267,12 @@ class VistaCuenta:
         horas = (t_max - t_min) / 3_600_000
         desde, hasta = ps[0], ps[-1]
         rotulo = (f"{desde:.0f} → {hasta:.0f} %" if round(desde) != round(hasta)
-                  else f"{hasta:.0f} %, sin cambios")
+                  else f"{hasta:.0f} %, unchanged")
         y_eje = y0 + h + 2
         if not fut:
             pluma.escribir(x0, y_eje, rotulo, 9.5, TEMA.terciario, tabular=True)
             pluma.escribir(0, y_eje,
-                           f"últimas {horas:.1f} h" if horas >= 1 else "última hora",
+                           f"Last {horas:.1f} h" if horas >= 1 else "Last hour",
                            9.5, TEMA.terciario, derecha=x0 + w)
             return
 
@@ -1283,11 +1283,11 @@ class VistaCuenta:
         critico = TEMA.nivel("critico")
         reinicio = fut["reinicio_txt"]
         if fut["techo"] is not None:
-            der, color_der = (f"reinicio {reinicio}" if reinicio else "reinicio"), TEMA.terciario
+            der, color_der = (f"Reset {reinicio}" if reinicio else "Reset"), TEMA.terciario
         elif fut["p_fin"] >= 100:
             der, color_der = f"100 % {fut['techo_txt'] or ''}".strip(), critico
         else:
-            der = f"~{fut['p_fin']:.0f} % al reinicio" + (f" · {reinicio}" if reinicio else "")
+            der = f"~{fut['p_fin']:.0f} % at reset" + (f" · {reinicio}" if reinicio else "")
             color_der = TEMA.terciario
         w_der = pluma.ancho(der, 9.5, tabular=True)
         pluma.escribir(0, y_eje, der, 9.5, color_der, tabular=True, derecha=x0 + w)
@@ -1341,7 +1341,7 @@ class VistaCuenta:
             _color(cr, critico)
             cr.stroke()
             seg = int((fut["fin"] - fut["techo"]) / 1000)
-            texto = f"sin cuota {duracion(seg)}"
+            texto = f"At limit for {duracion(seg)}"
             tw, th = pluma.caja(texto, 9.5, Pango.Weight.MEDIUM).get_pixel_size()
             if x0 + w - xt >= tw + 10:
                 pluma.escribir(xt + (x0 + w - xt - tw) / 2, y0 + 3 + (h - 3 - th) / 2,
@@ -1434,7 +1434,7 @@ class VistaSinCuota:
         ix = MARGEN + PAD_TARJETA
         ancho = self._ancho_contenido()
         y = arriba + PAD_TARJETA
-        pluma.escribir(ix, y, "SIN NÚMERO DE CUOTA", 9.5, TEMA.terciario,
+        pluma.escribir(ix, y, "NO QUOTA READING", 9.5, TEMA.terciario,
                        Pango.Weight.SEMIBOLD, espaciado=0.8)
         y += self.ALTO_ROTULO
         for frase, nombres in self.grupos:
@@ -1512,7 +1512,7 @@ class VistaResumen:
 
         x = izq + lado + 14
         der = ANCHO_PANEL - MARGEN - PAD_TARJETA
-        pluma.escribir(x, y0 + 10, "LO PRIMERO QUE TE FRENA", 9.5, TEMA.terciario,
+        pluma.escribir(x, y0 + 10, "HIGHEST USAGE", 9.5, TEMA.terciario,
                        Pango.Weight.SEMIBOLD, ancho=der - x, elipsis=True, espaciado=0.8)
         cifra = f"{self.pct:.0f}%"
         y_cifra = y0 + 21
@@ -1529,7 +1529,7 @@ class VistaResumen:
         seg = faltan(self.reinicia)
         hora = cuando_local(self.reinicia)
         if seg is None:
-            texto, urgente = "sin reinicio informado", False
+            texto, urgente = "Reset time unknown", False
         elif self.pct >= 95:
             # Cuando ya te frenó, lo que importa no es cuándo «reinicia»: es
             # cuándo volvés a poder trabajar. Misma fecha, otra pregunta.
@@ -1540,7 +1540,7 @@ class VistaResumen:
             texto += f" · {hora}"
         edad = faltan(self.medido_en)
         if edad is not None:
-            texto += f" · leída hace {duracion(max(0, -edad))}"
+            texto += f" · Read {duracion(max(0, -edad))} ago"
         pluma.escribir(x, y0 + h - 24, texto, 11, color if urgente else TEMA.secundario,
                        Pango.Weight.MEDIUM if urgente else Pango.Weight.NORMAL,
                        ancho=der - x, elipsis=True)
@@ -1655,7 +1655,7 @@ class VistaCuentaMini:
 
     def __init__(self, p: dict, indice_color: int) -> None:
         cuota = p.get("cuota") or {}
-        self.producto = p.get("producto") or "claude"
+        self.producto = marca_de(p)
         self.indice_color = indice_color
         self.titulo = corto(p.get("perfil") or "?")
         frena = cuota.get("frena") or {}
@@ -1728,7 +1728,7 @@ class VistaRestoMini:
     def __init__(self, sin_numero: list[str], dormidas: list[str]) -> None:
         partes = []
         if sin_numero:
-            partes.append("sin número: " + ", ".join(sin_numero))
+            partes.append("No reading · " + ", ".join(sin_numero))
         if dormidas:
             partes.append("dormidas: " + ", ".join(dormidas))
         self.texto = "   ·   ".join(partes)
@@ -1795,9 +1795,8 @@ def _numero_de(t: dict) -> str | None:
     significa para poder leer el número, y la edad del cache ya está escrita con
     todas las letras en el panel, que es donde se la va a buscar.
     """
-    if t["corta"] is None:
-        return None
-    return f"{t['corta']:.0f}"
+    available = t.get("libre", 100 - t["corta"] if t["corta"] is not None else None)
+    return f"{available:.0f}" if available is not None else None
 
 
 def piezas_de(datos, avisar=None) -> list[dict]:
@@ -1842,6 +1841,8 @@ def piezas_de(datos, avisar=None) -> list[dict]:
             "nombre": nombre,
             "perfil": p["perfil"],
             "producto": p.get("producto") or "claude",
+            "marca": marca_de(p),
+            "libre": disponible(corta),
             "indice": len(piezas),
             "sesion": ses.get("porcentaje") if ses else None,
             "sesion_alerta": alerta(ses),
@@ -1929,15 +1930,14 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
         # El glifo dice QUÉ suscripción es: la forma, el producto; el color,
         # cuál de ellas. La identidad va acá y nunca en los medidores, que
         # están reservados para el estado.
-        glifo_producto(cr, t["producto"], TEMA.color_cuenta(t["indice"]),
+        glifo_producto(cr, t.get("marca", t["producto"]), TEMA.color_cuenta(t["indice"]),
                        x, (ALTO_ITEM - LADO_GLIFO) / 2, LADO_GLIFO)
         xb = x + LADO_GLIFO + AIRE_GLIFO
         # El medidor es la ventana CORTA: la que te frena AHORA, la única que se
         # mueve dentro del rato que estás mirando la barra. Con sesión de 5 h es
         # la sesión —la semanal se mueve dos píxeles por día y a media semana
         # está siempre por la mitad—; sin sesión, la semanal es la corta.
-        medidor(xb, t["corta"],
-                TEMA.nivel(nivel_de(t["corta"], t["corta_alerta"])) if t["corta"] is not None else None)
+        medidor(xb, t["libre"], TEMA.etiqueta if t["libre"] is not None else None)
         n = _numero_de(t)
         if n is not None:
             # El número es la ventana corta, así que lleva SU estado. Se tiñe
@@ -1952,15 +1952,8 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
 
     superficie.write_to_png(destino)
     return ancho_total, ALTO_ITEM, "; ".join(
-        f"{t['nombre']}: "
-        + (f"hoy {t['diario']:.0f} por ciento del día" if t["diario"] is not None
-           else "el día todavía no se puede medir")
-        + ", "
-        + (f"sesión {t['sesion']} por ciento" if t["sesion"] is not None else "sin sesión")
-        + ", "
-        + (f"semana {t['semanal']} por ciento" if t["semanal"] is not None else "sin semanal")
-        + (", con aviso" if t["sesion_alerta"] or t["semanal_alerta"] else "")
-        for t in piezas
+        f"{t['nombre']} · {_numero_de(t)}% remaining" if _numero_de(t) is not None
+        else f"{t['nombre']} · no current reading" for t in piezas
     )
 
 
@@ -1968,9 +1961,115 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
 # Vive afuera del widget a propósito: `--captura` dibuja esto mismo sobre una
 # superficie de archivo, así que lo que se ve en el PNG es lo que se ve en
 # pantalla y no una segunda implementación que se parece.
+def columnas_de(perfiles):
+    columnas = {}
+    for p in perfiles:
+        for v in ventanas_de(p):
+            key = (v.get("clave"), v.get("alcance"))
+            columnas.setdefault(key, v)
+    def orden(v):
+        base = v.get("clave")
+        rango = 0 if base in ("session", "five_hour") else 1 if base in ("weekly_all", "seven_day") else 2
+        return (2 if v.get("alcance") else rango, rotulo(v).casefold())
+    return sorted(columnas.values(), key=orden)
+
+
+def ventanas_de(p):
+    q = p.get("cuota") or {}
+    return q.get("ventanas", q.get("mostrar", [])) if q.get("estado") == "ok" else []
+
+
+def rotulo(v):
+    return v.get("alcance") or etiqueta_de(v)
+
+
+def disponible(v):
+    if not v or v.get("vencida") or not isinstance(v.get("porcentaje"), (float, int)):
+        return None
+    if v.get("reinicia") and (faltan(v["reinicia"]) or 0) <= 0:
+        return None
+    return max(0, min(100, 100 - v["porcentaje"]))
+
+
+class VistaCuotas:
+    """Una fila por cuenta. Cada grupo de tres columnas conserva su rótulo."""
+    def __init__(self, ancho, columnas, perfil=None):
+        self.ancho, self.columnas, self.perfil = ancho, columnas, perfil
+        self.chica = ancho == ANCHO_MINI
+        self.bloques = max(1, math.ceil(len(columnas) / 3))
+        self.con_titulos = len(columnas) > 3
+        self.valores = {(w.get("clave"), w.get("alcance")): w for w in ventanas_de(perfil)} if perfil else {}
+        self.vieja = any((edad_de(w, perfil["cuota"]) or 0) >= VIEJO_SEGUNDOS for w in self.valores.values()) if perfil else False
+        self.linea = (34 if self.chica else 40) + (13 if self.vieja else 0) + (15 if self.con_titulos else 0)
+        self.alto = (51 if self.con_titulos else 69) if perfil is None else (
+            (24 if self.con_titulos else 0) + self.linea * self.bloques if self.valores else 43 if self.chica else 49)
+        self.alto += 0 if self.chica else 4
+        self.empty = False
+
+    def medir(self, _pluma):
+        return self.alto
+
+    def pintar(self, cr, pluma, arriba):
+        p, ancho = self.perfil, self.ancho
+        margen = 12
+        ident = min(112, ancho * .30)
+        n = min(3, max(1, len(self.columnas)))
+        col = (ancho - 2*margen - (0 if self.con_titulos else ident)) / n
+        def text(x, y, s, size=11, quiet=False, right=None, bound=None, bold=False):
+            pluma.escribir(x, arriba+y, s, size, TEMA.secundario if quiet else TEMA.etiqueta,
+                           Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL,
+                           derecha=right, ancho=bound, elipsis=True, tabular=True)
+        def rule(y):
+            _color(cr, TEMA.pista)
+            cr.rectangle(margen, arriba+y, ancho-2*margen, 1)
+            cr.fill()
+        if p is None:
+            glifo_producto(cr, "quartermaster", None, margen, arriba+6, 18)
+            text(margen+23, 4, "quartermaster", 15, bold=True)
+            rule(29)
+            text(margen, 34, "Quota remaining", 10, True)
+            text(0, 34, f"Resets in {datetime.now().astimezone():%Z}", 9, True, right=ancho-margen)
+            if not self.con_titulos:
+                text(margen, 52, "No profiles found" if self.empty else "Profile", 10, True)
+                for i,v in enumerate(self.columnas):
+                    text(0, 52, rotulo(v), 10, True, right=margen+ident+(i+1)*col, bound=col-2)
+            return arriba + self.alto
+        rule(0)
+        glifo_producto(cr, marca_de(p), None, margen, arriba+7, 15)
+        nombre = corto(p.get("perfil", "?"))
+        text(margen+20, 6, nombre, 12, bound=(ident-20 if self.valores and not self.con_titulos else ancho-2*margen-20), bold=True)
+        if not self.valores:
+            q = p.get("cuota") or {}
+            estado = "Inactive" if (p.get("relevancia") or {}).get("dormida") else "No reading"
+            text(margen+20, 25, " · ".join(filter(None, [estado, q.get("frase")])), 10, True, bound=ancho-2*margen-20)
+            return arriba+self.alto
+        for i, v in enumerate(self.columnas):
+            right = margen + (0 if self.con_titulos else ident) + (i % n + 1)*col
+            y = (22 if self.con_titulos else 3) + i//n*self.linea
+            if self.con_titulos:
+                text(0, y, rotulo(v), 9, True, right=right, bound=col-3)
+                y += 14
+            w = self.valores.get((v.get("clave"), v.get("alcance")))
+            pct = disponible(w)
+            text(0, y, "—" if pct is None else f"{pct:g}%", 13, right=right, bound=col-3, bold=True)
+            reset = (cuando_local(w.get("reinicia")) or "Time unknown") if pct is not None else ("Expired" if w else "")
+            text(0, y+16, reset, 9, True, right=right, bound=col-3)
+            edad = edad_de(w, p["cuota"]) if w else None
+            if pct is not None and edad is not None and edad >= VIEJO_SEGUNDOS:
+                text(0, y+28, f"{duracion(edad)} ago", 9, True, right=right, bound=col-3)
+        return arriba + self.alto
+
+
 def modelo_panel(datos):
     if not isinstance(datos, dict):
         return None, []
+    if not datos.get("_detalles"):
+        perfiles = datos.get("perfiles") or []
+        columnas = columnas_de(perfiles)
+        ancho = ancho_de(datos)
+        header = VistaCuotas(ancho, columnas)
+        header.empty = not perfiles
+        return header, [VistaCuotas(ancho, columnas, p) for p in perfiles]
     if es_minimalista(datos):
         return modelo_minimalista(datos)
     perfiles = datos.get("perfiles", [])
@@ -1979,7 +2078,7 @@ def modelo_panel(datos):
         cuota = p.get("cuota") or {}
         if cuota.get("estado") != "ok":
             calladas.append((corto(p.get("perfil") or "?"),
-                             cuota.get("frase") or "sin cuota",
+                             cuota.get("frase") or "No quota reading",
                              int((p.get("local") or {}).get("tokens") or 0)))
             continue
         vistas.append(VistaCuenta(p, i))
@@ -2005,7 +2104,7 @@ def medir_panel(datos, pie: bool = False) -> int:
         # de «próxima lectura»: es justo lo que esta vista deja afuera.
         alto = cabecera.alto if cabecera else MARGEN
         return int(alto + sum(v.medir(pluma) for v in vistas) + MARGEN)
-    alto = ALTO_CABECERA if cabecera else MARGEN
+    alto = cabecera.alto if cabecera else MARGEN
     for v in vistas:
         alto += v.medir(pluma) + ENTRE_TARJETAS
     if vistas:
@@ -2033,7 +2132,7 @@ def dibujar_panel(cr, datos, alto: float, proxima: float | None = None) -> None:
         # serlo. Es la otra mitad de la misma pregunta.
         y += 4
         pluma.escribir(MARGEN + PAD_TARJETA, y,
-                       f"próxima lectura en {cuenta_regresiva(proxima)}",
+                       f"Next reading in {cuenta_regresiva(proxima)}",
                        10.5, TEMA.terciario)
 
 
@@ -2107,7 +2206,8 @@ class Panel:
     ventana raíz, que es lo que lo pega arriba a la derecha.
     """
 
-    def __init__(self, al_actualizar, cuanto_falta=None) -> None:
+    def __init__(self, al_actualizar, cuanto_falta=None, al_detalle=None, al_tablero=None) -> None:
+        self.al_detalle, self.al_tablero = al_detalle, al_tablero
         self.al_actualizar = al_actualizar
         # Una función y no un número: así la cuenta regresiva de abajo baja sola
         # mientras el panel está abierto, en vez de congelarse en el valor que
@@ -2247,7 +2347,12 @@ class Panel:
         for fila in self.filas:
             self.menu.append(fila)
         self.menu.append(Gtk.SeparatorMenuItem())
-        actualizar = Gtk.MenuItem(label="Actualizar ahora")
+        for label, callback in [("Open dashboard", self.al_tablero), ("Toggle profile details", self.al_detalle)]:
+            if callback:
+                action = Gtk.MenuItem(label=label)
+                action.connect("activate", lambda _, fn=callback: fn())
+                self.menu.append(action)
+        actualizar = Gtk.MenuItem(label="Refresh now")
         actualizar.connect("activate", lambda _: self.al_actualizar())
         self.menu.append(actualizar)
         self.menu.show_all()
@@ -2259,7 +2364,7 @@ class Panel:
         # Cada cuenta dice de cuándo es su número; esto dice cuándo deja de
         # serlo. Es la otra mitad de la misma pregunta.
         Pluma(cr, FAMILIA).escribir(
-            MARGEN + PAD_TARJETA, 4, f"próxima lectura en {cuenta_regresiva(falta)}",
+            MARGEN + PAD_TARJETA, 4, f"Next reading in {cuenta_regresiva(falta)}",
             10.5, TEMA.terciario)
 
     @staticmethod
@@ -2310,9 +2415,13 @@ class Panel:
         # Cada vez, no una sola al arrancar: el tema del escritorio se cambia
         # mientras el programa corre y el dibujo tiene que seguirlo.
         TEMA = Tema.desde(self.menu)
+        cambiaron = self.datos != datos
         self.datos = datos
         self.alto = medir_panel(datos, self.cuanto_falta() is not None)
         if self.abierto:
+            if cambiaron:
+                self._armar()
+                return
             # Con el menú abierto no se reconstruyen los items —eso lo cerraría—
             # así que sólo se repintan.
             for fila in self.filas:
@@ -2452,22 +2561,22 @@ def leer_qm(qm: str) -> dict | str:
     """
     try:
         r = subprocess.run(
-            [qm, "--json"],
+            [qm, "--json", "--idioma=en"],
             capture_output=True,
             text=True,
             timeout=20,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
-        return f"no pude correr qm: {e}"
+        return f"Could not run qm: {e}"
     # 3 es «alguna barra pasó el umbral», no un error.
     if r.returncode not in (0, 3):
         lineas = (r.stderr or r.stdout or "").strip().splitlines()
-        return f"qm salió {r.returncode}: {lineas[0] if lineas else 'sin detalle'}"
+        return f"qm exited {r.returncode}: {lineas[0] if lineas else 'sin detalle'}"
     try:
         return json.loads(r.stdout)
     except json.JSONDecodeError:
-        return "qm no devolvió JSON"
+        return "qm returned invalid JSON"
 
 
 class Previos:
@@ -2550,7 +2659,8 @@ class Indicador:
         self.reloj: int | None = None
         self.proxima_lectura: int | None = None
         self.iconos = CACHE
-        self.panel = Panel(self.refrescar, self.falta_para_lectura)
+        self.detalles = False
+        self.panel = Panel(self.refrescar, self.falta_para_lectura, self.alternar_detalles, self.abrir_tablero)
         self.monitores: list[Gio.FileMonitor] = []
         self.refrescar()
         self.vigilar()
@@ -2757,6 +2867,10 @@ class Indicador:
             # La extensión sólo pide esto cuando NO puede dibujar el panel ella
             # misma; si puede, abre su propio menú y no manda nada.
             self.abrir_panel()
+        elif accion == "tablero":
+            self.abrir_tablero()
+        elif accion == "detalles":
+            self.alternar_detalles()
         elif accion == "actualizar":
             self.refrescar()
         else:
@@ -3042,7 +3156,7 @@ class Indicador:
                 args, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_PIPE
             )
         except GLib.Error as e:
-            self._anotar_calentado(f"no pude correr qm: {str(e).replace(chr(10), ' ')[:110]}")
+            self._anotar_calentado(f"Could not run qm: {str(e).replace(chr(10), ' ')[:110]}")
             self.programar_calentado()
             return False
         self.calentando = True
@@ -3129,6 +3243,7 @@ class Indicador:
                 registrar("qm.volvio", tras=duracion(int(time.time() - (self._fallo_lectura_desde or time.time()))))
             self._fallo_lectura = None
             self._fallo_lectura_desde = None
+        if isinstance(datos, dict): datos["_detalles"] = self.detalles
         self.datos = datos
         for hijo in self.menu.get_children():
             self.menu.remove(hijo)
@@ -3139,7 +3254,7 @@ class Indicador:
         # hace label.set_text(), texto pelado— y era justamente lo que el panel
         # vino a reemplazar. Un muro de texto feo delante del dibujo bueno es
         # peor que no tener menú.
-        abrir = Gtk.MenuItem(label="Panel de cuota      ·      click del medio")
+        abrir = Gtk.MenuItem(label="Quota overview")
         abrir.connect("activate", lambda _: self.abrir_panel())
         self.menu.append(abrir)
         # El click del medio abre el panel sin pasar por el menú, que es lo más
@@ -3157,7 +3272,7 @@ class Indicador:
         if isinstance(datos, str):
             # Un estado que no produce número tiene que producir una frase.
             self.ind.set_label("qm ?", "qm")
-            self.ind.set_icon_full(ICONO_AVISO, "qm sin datos")
+            self.ind.set_icon_full(ICONO_AVISO, "No quota reading")
             self.item(datos)
         else:
             self.pintar(datos)
@@ -3165,7 +3280,10 @@ class Indicador:
         # «Actualizar» ya está adentro del panel, que es donde se mira el
         # número: repetirlo acá sólo agrega un renglón que hay que saltear.
         self.menu.append(Gtk.SeparatorMenuItem())
-        salir = Gtk.MenuItem(label="Salir")
+        dashboard = Gtk.MenuItem(label="Open dashboard")
+        dashboard.connect("activate", lambda _: self.abrir_tablero())
+        self.menu.append(dashboard)
+        salir = Gtk.MenuItem(label="Quit Quartermaster")
         salir.connect("activate", lambda _: Gtk.main_quit())
         self.menu.append(salir)
         self.menu.show_all()
@@ -3173,6 +3291,17 @@ class Indicador:
             self.panel.mostrar(datos)
         self.programar_calentado()
         return True
+
+    def abrir_tablero(self):
+        web = Path(__file__).resolve().with_name("qm-web")
+        try:
+            subprocess.Popen([str(web)], start_new_session=True)
+        except OSError as exc:
+            self.item(f"Could not open dashboard · {exc}")
+
+    def alternar_detalles(self):
+        self.detalles = not self.detalles
+        self.refrescar()
 
     def abrir_panel(self) -> None:
         """Un respiro antes de abrir.
@@ -3216,8 +3345,8 @@ class Indicador:
         if not piezas:
             # Sin una sola cuenta con número no hay nada que medir, y un dibujo
             # vacío sería un item mudo. Ahí sí sirve el ícono con nombre.
-            self.ind.set_label("sin cuota", "qm")
-            self.ind.set_icon_full(ICONO_AVISO, "sin cuota")
+            self.ind.set_label("No quota reading", "qm")
+            self.ind.set_icon_full(ICONO_AVISO, "No quota reading")
             return
 
         # Cada refresco estrena nombre de archivo, con un sello del reloj.
@@ -3313,11 +3442,11 @@ class Indicador:
             for u in UMBRALES:
                 if pct >= u:
                     seg = faltan(v.get("reinicia"))
-                    cola = f" Se reinicia en {duracion(seg)}." if seg is not None else ""
+                    cola = f" Resets in {duracion(seg)}." if seg is not None else ""
                     self.avisos.avisar(
                         f"{base}|{u}",
-                        f"{perfil}: {pct:.0f}% de {nombre}",
-                        f"Pasaste el {u}%.{cola}",
+                        f"{perfil}: {pct:.0f}% used · {nombre}",
+                        f"Usage crossed {u}%.{cola}",
                         urgente=u >= 95,
                     )
             self.revisar_liberada(perfil, nombre, minuto, pct)
@@ -3326,9 +3455,9 @@ class Indicador:
             seg = faltan(proy["techo"])
             self.avisos.avisar(
                 f"{perfil}|{nombre_ventana(frena)}|{al_minuto(frena.get('reinicia'))}|choque",
-                f"{perfil}: a este ritmo llegás al 100%",
-                f"{proy['ritmoPuntosPorHora']:.1f} pts/h — tocás el techo en "
-                f"{duracion(faltan(proy['techo']) or 0)}, antes de que la ventana se reinicie.",
+                f"{perfil}: projected to reach 100%",
+                f"{proy['ritmoPuntosPorHora']:.1f} pts/h · limit in "
+                f"{duracion(faltan(proy['techo']) or 0)}, before reset.",
                 urgente=True,
             )
         self.previos.guardar()
@@ -3349,8 +3478,8 @@ class Indicador:
         if minuto == minuto_antes or pct_antes < 80 or pct >= pct_antes:
             return
         self.avisos.notificar(
-            f"{perfil}: se reinició {nombre}",
-            f"Estabas {pct_antes:.0f} % y ahora vas {pct:.0f} %.",
+            f"{perfil}: {nombre} reset",
+            f"Usage dropped from {pct_antes:.0f}% to {pct:.0f}%.",
             urgente=False,
         )
 

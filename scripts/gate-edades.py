@@ -66,7 +66,7 @@ def main() -> int:
     vista = qmi.VistaCuenta(cuenta, 0)
     # Lo que se dibuja abajo de cada medidor, no una frase armada aparte.
     pies = {b["nombre"]: b["edad"] or "" for b in vista.barras}
-    if "leída hace 24m" not in pies.get("iguana_necktie", ""):
+    if "Read 24m ago" not in pies.get("iguana_necktie", ""):
         fallas.append(f"GNOME: la barra de la lectura vieja no dice su edad: {pies.get('iguana_necktie')!r}")
     if any("leída" in pies.get(k, "") for k in ("session", "weekly_all")):
         fallas.append("GNOME: una barra sin `medidoEn` propio repite una edad")
@@ -96,7 +96,7 @@ def main() -> int:
     swift = (RAIZ / "bin/qm-barra.swift").read_text(encoding="utf-8")
     if 'medidoEn: fecha(v["medidoEn"])' not in swift:
         fallas.append("bin/qm-barra.swift: no lee `medidoEn` de cada ventana")
-    if '"leída hace \\(duracion(e))"' not in swift:
+    if '"Read \\(duracion(e)) ago"' not in swift:
         fallas.append("bin/qm-barra.swift: el pie de la barra no dice su edad propia")
     if "$0?.edad(p.edadSegundos)" not in swift:
         fallas.append("bin/qm-barra.swift: el «viejo» del item volvió a ser la edad de la cuenta")
@@ -118,9 +118,9 @@ def main() -> int:
     if "EdadDe $cuota.sesion $cuota" not in tray:
         fallas.append("bin/qm-tray.ps1: el «~» de la sesión volvió a ser la edad de la cuenta")
 
-    tablero = (RAIZ / "src/render/tablero.html").read_text(encoding="utf-8")
-    if tablero.count("edadPropia(v)") < 2:
-        fallas.append("src/render/tablero.html: el medidor o el héroe no muestran la edad propia de la barra")
+    tablero = (RAIZ / "src/render/dashboard/dashboard.js").read_text(encoding="utf-8")
+    if "w?.medidoEn || p.cuota.medidoEn" not in tablero or tablero.count("age(p, w)") < 3:
+        fallas.append("tablero: la celda o el detalle no muestran la edad propia de la ventana")
 
     if fallas:
         for f in fallas:

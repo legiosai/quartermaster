@@ -37,4 +37,6 @@ execFileSync(process.execPath, [TSC, '-p', 'tsconfig.build.json'], { cwd: RAIZ, 
 mkdirSync(join(RAIZ, 'dist', 'render'), { recursive: true });
 cpSync(join(RAIZ, 'src', 'render', 'tablero.html'), join(RAIZ, 'dist', 'render', 'tablero.html'));
 
+cpSync(join(RAIZ, 'src', 'render', 'dashboard'), join(RAIZ, 'dist', 'render', 'dashboard'), { recursive: true });
+
 console.log('✓ dist/ construido — cli, adapters, core, render y el tablero');

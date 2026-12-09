@@ -11,7 +11,7 @@
 // adelanta.
 {
   "custom/quartermaster": {
-    "exec": "qm-waybar",
+    "exec": "qm-waybar --todo",
     "return-type": "json",
     "interval": 60,
     // Click izquierdo: el tablero completo en el navegador.

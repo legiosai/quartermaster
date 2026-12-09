@@ -202,16 +202,16 @@ gate-presupuesto-rojo:  ## los tres rojos de gate-presupuesto: GNOME, el tablero
 	fi
 	@mv .qm-indicator.gate bin/qm-indicator
 	@# 2. el tablero calculando la resta en vez de leerla
-	@cp src/render/tablero.html .tablero.gate
-	@sed -i 's|const porDiaHoy = pre.porDiaHoy ?? pre.porDia;|const porDiaHoy = pre.porDia;|' src/render/tablero.html
+	@cp src/render/dashboard/dashboard.js .tablero.gate
+	@sed -i 's|const porDiaHoy = pre.porDiaHoy ?? pre.porDia;|const porDiaHoy = pre.porDia;|' src/render/dashboard/dashboard.js
 	@if python3 scripts/gate-presupuesto.py >/dev/null 2>&1; then \
-	  mv .tablero.gate src/render/tablero.html; \
+	  mv .tablero.gate src/render/dashboard/dashboard.js; \
 	  echo "✗ gate-presupuesto NO falló con el tablero volviendo a porDia"; exit 1; \
 	fi
-	@mv .tablero.gate src/render/tablero.html
+	@mv .tablero.gate src/render/dashboard/dashboard.js
 	@# 3. una palabra distinta en la barra de macOS: la redacción también es la frase
 	@cp bin/qm-barra.swift .qm-barra.gate
-	@sed -i 's|desde las %@ · te queda %.1f|desde las %@ · te quedan %.1f|' bin/qm-barra.swift
+	@sed -i 's|since %@ · %.1f %% left|since %@ · %.1f %% used|' bin/qm-barra.swift
 	@if python3 scripts/gate-presupuesto.py >/dev/null 2>&1; then \
 	  mv .qm-barra.gate bin/qm-barra.swift; \
 	  echo "✗ gate-presupuesto NO falló con la barra de macOS diciendo «te quedan»"; exit 1; \

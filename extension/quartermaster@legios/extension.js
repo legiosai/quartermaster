@@ -120,7 +120,12 @@ class Boton extends PanelMenu.Button {
         this.menu.addMenuItem(this._fila);
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        const actualizar = new PopupMenu.PopupMenuItem('Actualizar ahora');
+        for (const [title, action] of [['Open dashboard', 'tablero'], ['Toggle profile details', 'detalles']]) {
+            const command = new PopupMenu.PopupMenuItem(title);
+            command.connect('activate', () => this._pedir(action));
+            this.menu.addMenuItem(command);
+        }
+        const actualizar = new PopupMenu.PopupMenuItem('Refresh now');
         actualizar.connect('activate', () => this._pedir('actualizar'));
         this.menu.addMenuItem(actualizar);
     }

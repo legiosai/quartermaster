@@ -258,39 +258,11 @@ if ($bmp) {
             "($($huecos[0]) px): el panel queda cargado para un lado")
   }
 
-  # La cabecera es la primera tarjeta: de donde termina el aire de arriba hasta
-  # el primer hueco. Su tinte se mide adentro, a mitad de alto y pegado al borde
-  # izquierdo, donde no hay ni texto ni anillo.
-  $finCabecera = $arriba
-  while ($finCabecera -lt $bmp.Height -and -not (& $esFondo $finCabecera)) { $finCabecera++ }
-  $relleno = $bmp.GetPixel($bIzq + 4, [int](($arriba + $finCabecera) / 2))
-  $tinte = @(($relleno.R - $fondo.R), ($relleno.G - $fondo.G), ($relleno.B - $fondo.B))
-  $eje = 0
-  foreach ($k in 1, 2) { if ([math]::Abs($tinte[$k]) -gt [math]::Abs($tinte[$eje])) { $eje = $k } }
-  if ([math]::Abs($tinte[$eje]) -lt 4) {
-    Fallar ("la cabecera no está teñida (relleno $($relleno.R),$($relleno.G),$($relleno.B) sobre un fondo " +
-            "de $($fondo.R)): tiene que llevar el color de lo que te frena")
-  }
-  $esTinte = {
-    param($c)
-    $dif = @(($c.R - $fondo.R), ($c.G - $fondo.G), ($c.B - $fondo.B))
-    $k = $dif[$eje] / $tinte[$eje]
-    # El borde es el color al 30 % encima del relleno al 13 %: unas tres veces
-    # el relleno. Más que eso ya no es la tarjeta.
-    if ($k -lt -0.15 -or $k -gt 3.6) { return $false }
-    foreach ($i in 0..2) { if ([math]::Abs($dif[$i] - $k * $tinte[$i]) -gt 6) { return $false } }
-    return $true
-  }
-
+  # La cabecera y las filas del tablero comparten un margen monocromo.
   $padding = @()
   foreach ($y in 0..($bmp.Height - 1)) {
-    $enCabecera = ($y -ge $arriba -and $y -lt $finCabecera)
     foreach ($x in @(($bIzq + 2)..($bIzq + 4)) + @(($bDer - 4)..($bDer - 1))) {
       $c = $bmp.GetPixel($x, $y)
-      if ($enCabecera) {
-        if (-not (& $esTinte $c)) { $padding += "$x,$y" }
-        continue
-      }
       $max = [math]::Max($c.R, [math]::Max($c.G, $c.B))
       $min = [math]::Min($c.R, [math]::Min($c.G, $c.B))
       if ($max -gt $tope -or ($max - $min) -gt 12) { $padding += "$x,$y" }
@@ -455,7 +427,7 @@ if ($hs.Count -ne $queridos.Count) {
   Fallar "faltan handlers en bin/qm-tray.ps1 ($faltan): sin ellos, tocar el menú lo cierra"
 } else {
   Add-Type -AssemblyName System.Windows.Forms
-  $ETIQUETA_ACTUALIZAR = 'Actualizar ahora'
+  $ETIQUETA_ACTUALIZAR = 'Refresh now'
   $script:MantenerAbierto = $false
   $script:MasAbierto = $false
   $script:SubIconosAbierto = $false
@@ -469,13 +441,13 @@ if ($hs.Count -ne $queridos.Count) {
   $mas = New-Object System.Windows.Forms.ToolStripMenuItem([string][char]0x22EF)
   $mas.DropDown.Add_ItemClicked($hClickMas)
   $mas.DropDown.Add_Closing($hCerrarMas)
-  $ico = New-Object System.Windows.Forms.ToolStripMenuItem('Íconos en la bandeja')
+  $ico = New-Object System.Windows.Forms.ToolStripMenuItem('Tray icons')
   $ico.DropDown.Add_Closing($hSub)
   foreach ($k in @('general', 'main', 'glm')) {
     $ico.DropDownItems.Add((New-Object System.Windows.Forms.ToolStripMenuItem($k))) | Out-Null
   }
   $mas.DropDownItems.Add($ico) | Out-Null
-  foreach ($t in @($ETIQUETA_ACTUALIZAR, 'Abrir tablero', 'Salir')) {
+  foreach ($t in @($ETIQUETA_ACTUALIZAR, 'Open dashboard', 'Quit Quartermaster')) {
     $mas.DropDownItems.Add((New-Object System.Windows.Forms.ToolStripMenuItem($t))) | Out-Null
   }
   $mn.Items.Add($mas) | Out-Null

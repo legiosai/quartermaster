@@ -66,14 +66,20 @@ def cabecera_correcta(m) -> bool:
       Una cuenta free abandonada y clavada en 100 % gana por porcentaje siempre,
       porque 100 es el máximo posible.
     """
-    cabecera, _ = m.modelo_panel(m.leer_desde("test/fixtures/panel.json"))
+    datos = m.leer_desde("test/fixtures/panel.json")
+    cabecera, filas = m.modelo_panel(datos)
+    esperadas = {(v["clave"], v.get("alcance")) for p in datos["perfiles"] for v in p["cuota"].get("ventanas", [])}
+    if cabecera is None or {(v["clave"], v.get("alcance")) for v in cabecera.columnas} != esperadas or len(filas) != len(datos["perfiles"]):
+        print("GATE ROJO: faltan perfiles o ventanas en el tablero", file=sys.stderr)
+        return False
+    cabecera, _ = m.modelo_panel(dict(datos, _detalles=True))
     if cabecera is None:
         print("GATE ROJO: el panel se dibujó SIN cabecera. El fixture no trae "
               "`frenaPrimero`, o el renderer dejó de leerlo.", file=sys.stderr)
         return False
 
     datos = m.leer_desde("test/fixtures/panel-dormida.json")
-    cabecera, _ = m.modelo_panel(datos)
+    cabecera, _ = m.modelo_panel(dict(datos, _detalles=True))
     if cabecera is None:
         print("GATE ROJO: sin cabecera en el fixture de la cuenta dormida",
               file=sys.stderr)

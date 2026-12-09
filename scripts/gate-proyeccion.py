@@ -114,10 +114,10 @@ def main() -> int:
             fallas.append(f"choca y la recta no termina en el techo: {fut!r}")
         techo = qmi.cuando_local(p["proyeccion"]["techo"])
         reinicio = qmi.cuando_local(p["cuota"]["frena"]["reinicia"])
-        for esperado in ("sin cuota 2d5h", f"100 % {techo}", f"reinicio {reinicio}"):
+        for esperado in ("At limit for 2d5h", f"100 % {techo}", f"Reset {reinicio}"):
             if esperado not in escrito:
                 fallas.append(f"choca y la curva no dice «{esperado}»: {escrito!r}")
-    if not vista.ritmo or "antes del reinicio" not in vista.ritmo:
+    if not vista.ritmo or "before reset" not in vista.ritmo:
         fallas.append(f"la frase del ritmo no dice que choca: {vista.ritmo!r}")
     if fuera_de_la_tarjeta(qmi, sup):
         fallas.append("la curva con la proyección dibuja fuera de la tarjeta")
@@ -132,9 +132,9 @@ def main() -> int:
     else:
         if fut["techo"] is not None or not 78 <= fut["p_fin"] <= 80:
             fallas.append(f"sin chocar, la recta tiene que terminar en el reinicio cerca de 79 %: {fut!r}")
-        if f"~79 % al reinicio · {reinicio}" not in escrito:
+        if f"~79 % at reset · {reinicio}" not in escrito:
             fallas.append(f"sin chocar, la curva no dice a cuánto llegás al reinicio: {escrito!r}")
-    if any(t.startswith(("sin cuota", "100 %")) for t in escrito):
+    if any(t.startswith(("At limit for", "100 %")) for t in escrito):
         fallas.append(f"sin chocar, la curva habla de quedarse sin cuota: {escrito!r}")
     if fuera_de_la_tarjeta(qmi, sup):
         fallas.append("la curva sin chocar dibuja fuera de la tarjeta")

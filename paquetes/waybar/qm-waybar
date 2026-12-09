@@ -18,6 +18,8 @@
 //         --qm     qué qm correr (por defecto, el del PATH)
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 const args = process.argv.slice(2);
 const todo = args.includes('--todo');
@@ -39,17 +41,17 @@ let crudo;
 try {
   // --breve no lee transcripciones: tarda milisegundos, que es lo que hace
   // falta en algo que se redibuja cada minuto.
-  crudo = execFileSync(QM, ['--json', '--breve'], { encoding: 'utf8', maxBuffer: 8 << 20 });
+  crudo = execFileSync(QM, ['--json', '--breve', '--idioma=en'], { encoding: 'utf8', maxBuffer: 8 << 20 });
 } catch (e) {
   const detalle = (e.stderr || e.message || '').toString().trim().split('\n')[0];
-  morirCon('qm ?', detalle || 'no pude correr qm');
+  morirCon('qm ?', detalle || 'Could not run qm');
 }
 
 let estado;
 try {
   estado = JSON.parse(crudo);
 } catch {
-  morirCon('qm ?', 'qm no devolvió JSON');
+  morirCon('qm ?', 'qm returned invalid JSON');
 }
 
 // El nombre corto, igual que nombreCorto() en src/core/config.ts:
@@ -59,91 +61,60 @@ const nombreCorto = (n) => {
   return corto === '' ? 'main' : corto;
 };
 
-const filas = (estado.perfiles ?? []).map((p) => {
-  const cuota = p.cuota ?? {};
-  const frena = cuota.frena ?? null;
-  const sesion = cuota.sesion ?? null;
-  return {
-    nombre: nombreCorto(p.perfil ?? ''),
-    producto: p.producto,
-    estado: cuota.estado ?? 'sin-cuota',
-    frena,
-    sesion,
-    // La edad del cache importa: un 8 % de hace dos días no es un 8 %.
-    viejo: typeof cuota.edadSegundos === 'number' && cuota.edadSegundos > 6 * 3600,
-    // `frase` es como se llama en el contrato. Acá decía `cuota.detalle`, que
-    // no existe en el esquema: la nota era siempre null y el tooltip nunca
-    // explicaba por qué a una cuenta le faltaba el número.
-    nota: cuota.frase ?? null,
-    dormida: Boolean(p.relevancia?.dormida),
-    porque: p.relevancia?.porque ?? [],
-  };
-});
-
-if (filas.length === 0) morirCon('sin cuentas', 'qm no encontró ninguna cuenta en esta máquina');
-
-const pct = (v) => (v && typeof v.porcentaje === 'number' ? Math.round(v.porcentaje) : null);
-
-// La cuenta que frena antes es la que va en el texto: es la que contesta
-// «¿puedo seguir?», que es la única pregunta que entra en una barra de estado.
-//
-// QUIÉN es la decide el CLI y viene en `frenaPrimero`. Acá había un `for` que
-// se quedaba con el porcentaje más alto — la sexta copia de la misma regla, y
-// la que dejaba una cuenta free abandonada en 100 % ocupando la barra entera.
-const lider = estado.frenaPrimero ?? null;
-const peor = lider === null ? null : filas.find((f) => f.nombre === nombreCorto(lider.perfil)) ?? null;
-
-const etiqueta = (f) => {
-  const s = pct(f.sesion);
-  const p = pct(f.frena);
-  if (p === null) return `${f.nombre} —`;
-  const marca = f.viejo ? '~' : '';
-  // Dos números cuando la que frena NO es la sesión: contestan preguntas
-  // distintas («¿puedo seguir ahora?» y «¿llego al final de la semana?») y una
-  // sola de las dos es media respuesta. Misma decisión que la statusline.
-  const dos = s !== null && f.frena?.clave !== f.sesion?.clave;
-  const aviso = f.frena?.preocupa ? '!' : '';
-  return dos ? `${f.nombre} ${marca}${s}/${p}%${aviso}` : `${f.nombre} ${marca}${p}%${aviso}`;
-};
-
-const text = todo || peor === null
-  ? filas.map(etiqueta).join(' · ')
-  : etiqueta(peor);
-
-const alto = peor === null ? 0 : pct(peor.frena) ?? 0;
-const clase = peor === null ? 'sin-datos'
-  : alto >= 90 ? 'critico'
-  : alto >= 75 || peor.frena?.preocupa ? 'aviso'
-  : 'bien';
-
-const cuando = (iso) => {
-  if (!iso) return '';
-  const ms = new Date(iso).getTime() - Date.now();
-  if (!Number.isFinite(ms)) return '';
-  if (ms <= 0) return ' · reinicio vencido';
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  return h > 0 ? ` · reinicia en ${h}h${String(m).padStart(2, '0')}` : ` · reinicia en ${m}m`;
-};
-
-const tooltip = filas.map((f) => {
-  if (f.estado !== 'ok') {
-    return `${f.nombre}: ${f.nota ?? f.estado}`;
+// Waybar accepts Pango text. Use the local icon font when its index is installed.
+let atlas;
+try {
+  const [family, file] = execFileSync('fc-match', ['-f', '%{family}\n%{file}', 'Quartermaster Providers'], { encoding: 'utf8' }).split('\n');
+  if (family === 'Quartermaster Providers') atlas = JSON.parse(readFileSync(join(dirname(file), 'providers.json'), 'utf8'));
+} catch {}
+function mark(p) {
+  if (!atlas) return '';
+  const ids = p.producto === 'opencode' ? [p.plan, p.perfil] : [atlas.products[p.producto] ?? p.producto];
+  for (const raw of ids) {
+    const id = String(raw ?? '').trim().toLowerCase();
+    if (Object.hasOwn(atlas.marks, id)) return '<span font_family="Quartermaster Providers">' + String.fromCharCode(0xe000 + atlas.marks[id]) + '</span> ';
   }
-  const s = pct(f.sesion);
-  const p = pct(f.frena);
-  const nombreFrena = f.frena?.nombre ?? '—';
-  const lineas = [`<b>${f.nombre}</b> (${f.producto})`];
-  if (s !== null) lineas.push(`  sesión      ${s}%`);
-  if (p !== null) lineas.push(`  ${nombreFrena.padEnd(11)} ${p}%${cuando(f.frena?.reinicia)}`);
-  if (f.viejo) lineas.push('  (cache de más de 6 h)');
-  if (f.dormida) lineas.push(`  dormida: ${f.porque.join(' · ')}`);
-  return lineas.join('\n');
+  return '';
+}
+const escape = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const now = Date.now();
+function remaining(w) {
+  if (!w || w.vencida || !Number.isFinite(w.porcentaje) || (w.reinicia && !(Date.parse(w.reinicia) > now))) return null;
+  return Math.max(0, Math.min(100, 100 - w.porcentaje));
+}
+function label(w) {
+  if (w.alcance) return w.alcance + (w.grupo === 'weekly' ? ' weekly' : '');
+  if (['session','five_hour'].includes(w.clave)) return 'Session';
+  if (['weekly_all','seven_day'].includes(w.clave)) return 'Weekly';
+  return w.nombre || w.clave;
+}
+const profiles = estado.perfiles ?? [];
+if (!profiles.length) morirCon('No profiles', 'No profiles found on this machine.');
+const named = p => mark(p) + escape(nombreCorto(p.perfil));
+const chosen = estado.frenaPrimero;
+const leader = chosen && profiles.find(p => p.perfil === chosen.perfil && (!chosen.producto || chosen.producto === p.producto));
+function compact(p) {
+  const v = p.cuota.sesion ?? p.cuota.semanal ?? p.cuota.frena;
+  const n = remaining(v);
+  return named(p) + ' ' + (n == null ? '—' : n + '%');
+}
+const text = (todo || !leader ? profiles : [leader]).map(compact).join(' · ');
+const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'});
+const tooltip = profiles.map(p => {
+  const q = p.cuota;
+  const lines = ['<b>' + named(p) + '</b> · ' + escape(p.producto)];
+  const windows = q.ventanas ?? q.mostrar ?? [];
+  if (!windows.length) lines.push(escape(q.frase || 'No quota reading'));
+  for (const w of windows) {
+    const free = remaining(w);
+    const age = (now - Date.parse(w.medidoEn || q.medidoEn)) / 3600000;
+    const reset = w.reinicia && Number.isFinite(Date.parse(w.reinicia)) ? date.format(new Date(w.reinicia)) : 'unknown';
+    lines.push(escape(label(w)) + '  ' + (free == null ? 'No current reading' : free + '% left · resets ' + reset + (age >= 6 ? ' · ' + Math.floor(age) + ' h ago' : '')));
+  }
+  if (p.relevancia?.dormida) lines.push('Inactive' + (p.relevancia.porque?.length ? ' · ' + escape(p.relevancia.porque.join(' · ')) : ''));
+  return lines.join('\n');
 }).join('\n\n');
-
-process.stdout.write(JSON.stringify({
-  text,
-  tooltip,
-  class: clase,
-  percentage: alto,
-}) + '\n');
+const available = remaining(leader?.cuota.frena);
+const used = available == null ? 0 : 100 - available;
+const clase = available == null ? 'sin-datos' : used >= 90 ? 'critico' : used >= 75 || leader.cuota.frena.preocupa ? 'aviso' : 'bien';
+process.stdout.write(JSON.stringify({text, tooltip, class:clase, percentage:used}) + '\n');

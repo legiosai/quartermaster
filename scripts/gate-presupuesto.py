@@ -104,21 +104,6 @@ def frase(renglones, barra) -> str:
     return " ".join(texto.split())
 
 
-def numeros(texto: str) -> list[float]:
-    """Los números de la frase, en orden, con coma o con punto."""
-    return [float(n.replace(",", ".")) for n in re.findall(r"\d+[.,]\d", HORA.sub("", texto))]
-
-
-def rama(texto: str) -> str:
-    if "de acá a medianoche" in texto:
-        return "reparto"
-    if "desde las" in texto:
-        return "medido"
-    if "hoy" in texto:
-        return "hoy"
-    return "?"
-
-
 def sin_campos_nuevos(entrada: dict) -> bool:
     """El JSON de un `qm` anterior a 0.1.11."""
     return entrada.get("porDiaHoy") is None and entrada.get("restanteMedido") is None
@@ -130,7 +115,7 @@ def sin_campos_nuevos(entrada: dict) -> bool:
 # la decodifica con la codepage de la máquina, que en Windows no es UTF-8: las
 # cinco frases volvían con `é` y `·` rotos y el gate comparaba mojibake contra
 # el canon. Medido en el CI el 2026-09-14, no supuesto.
-def por_typescript() -> list[str]:
+def por_typescript(idioma="es") -> list[str]:
     """El núcleo. `frasePresupuesto` come el Presupuesto de adentro, no el JSON,
     así que se le arma uno con los campos que la frase usa. Un caso sin
     `porDiaHoy` es un JSON que el núcleo NUNCA emite —es el de un qm anterior—,
@@ -155,7 +140,7 @@ def por_typescript() -> list[str]:
     # el idioma por el locale (el de CI es C.UTF-8, inglés), así que se fija.
     r = subprocess.run(["node", "--experimental-strip-types", "-e", guion],
                        cwd=RAIZ, capture_output=True, text=True, encoding="utf-8", timeout=60,
-                       env={**os.environ, "QM_IDIOMA": "es"})
+                       env={**os.environ, "QM_IDIOMA": idioma})
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr else "node falló")
     return [SALTEADO if s is None else s for s in json.loads(r.stdout)]
@@ -214,28 +199,18 @@ def por_powershell() -> list[str]:
 
 
 def por_tablero() -> list[str]:
-    """El tablero web. Dibuja pares clave/valor en HTML, no una frase: de él se
-    comparan los números y la rama, que es lo que tiene que coincidir."""
-    fn = bloque(RAIZ / "src/render/tablero.html", "function presupuesto(pre) {")
-    guion = (
-        "const esc = (s) => String(s);\n"
-        "const unDecimal = (n) => Number(n).toFixed(1).replace('.', ',');\n"
-        f"{fn}\n"
-        f"const cs={json.dumps([c['entrada'] for c in CASOS])};\n"
-        "console.log(JSON.stringify(cs.map(c=>presupuesto(c))));"
+    """Ejecuta el formateador que usa el tablero en la tarjeta y el detalle."""
+    fn = bloque(RAIZ / "src/render/dashboard/dashboard.js", "function budgetLines(pre) {")
+    entradas = json.dumps([c["entrada"] for c in CASOS])
+    script = (
+        "const fmt = new Intl.DateTimeFormat('en-US', {hour:'2-digit',minute:'2-digit',hourCycle:'h23'});\n"
+        "const clock = value => fmt.format(new Date(value));\n"
+        f"{fn}\nconsole.log(JSON.stringify(({entradas}).map(c => budgetLines(c).join(' · '))));"
     )
-    with tempfile.TemporaryDirectory() as d:
-        p = pathlib.Path(d) / "t.mjs"
-        p.write_text(guion, encoding="utf-8")
-        r = subprocess.run(["node", str(p)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    r = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, encoding="utf-8", timeout=60)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr else "node falló")
-    salidas = []
-    for html in json.loads(r.stdout):
-        # El globo lleva el JSON adentro de un atributo, con sus propios números.
-        limpio = re.sub(r"<[^>]+>", " ", re.sub(r"data-tip='[^']*'", "", html))
-        salidas.append(" ".join(limpio.split()))
-    return salidas
+    return json.loads(r.stdout)
 
 
 def por_swift() -> list[str]:
@@ -341,6 +316,7 @@ def hay(requisito: str | None) -> bool:
 
 IMPLEMENTACIONES = [
     ("TypeScript · el núcleo", por_typescript, "node"),
+    ("TypeScript · English", lambda: por_typescript("en"), "node"),
     ("Python · el indicador de GNOME", por_python, "cairo"),
     ("Swift · la barra de macOS", por_swift, "swift"),
     ("PowerShell · la bandeja", por_powershell, "powershell" if sys.platform == "win32" else "pwsh"),
@@ -389,14 +365,7 @@ def main() -> int:
             hora = HORA.search(dicho)
             if hora:
                 horas[nombre] = hora.group(0)
-            # El tablero dibuja pares clave/valor: de él se comparan los números
-            # y la rama. De los que escriben una frase, la frase entera.
-            if "tablero" in nombre:
-                if numeros(dicho) != numeros(esperado) or rama(dicho) != rama(esperado):
-                    fallas.append(f"caso {i + 1} «{caso['nombre']}»\n    {nombre}\n"
-                                  f"      esperaba  {rama(esperado)} {numeros(esperado)}\n"
-                                  f"      dijo      {rama(dicho)} {numeros(dicho)}")
-                continue
+            esperado = caso["esperadoEn"] if nombre != "TypeScript · el núcleo" else caso["esperado"]
             comparable = HORA.sub("{desde}", dicho)
             if comparable != esperado:
                 fallas.append(f"caso {i + 1} «{caso['nombre']}»\n    {nombre}\n"
@@ -409,7 +378,7 @@ def main() -> int:
     corrio_swift = any("Swift" in n for n in corridas)
     if not corrio_swift:
         dichos = redaccion_swift()
-        for f in sorted({f for c in CASOS for f in canon_a_formato(c["esperado"])} - set(dichos)):
+        for f in sorted({f for c in CASOS for f in canon_a_formato(c["esperadoEn"])} - set(dichos)):
             fallas.append("la barra de macOS no escribe esta frase del canon:\n"
                           f"      {f}\n      escribe: " + " | ".join(dichos))
 
@@ -430,7 +399,6 @@ def main() -> int:
         print(f"presupuesto: {len(CASOS)} casos, las cinco pantallas dicen lo mismo")
     if not corrio_swift:
         print("  · de la barra de macOS se comprobó la redacción, no la ejecución")
-    print("  · el tablero escribe los números con coma; se comparan como números")
     return 0
 
 

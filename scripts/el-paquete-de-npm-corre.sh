@@ -43,6 +43,9 @@ echo "  ✓ qm --json desde el paquete instalado"
 
 PAQ="$TMP/pref/lib/node_modules/@legios/quartermaster"
 [ -f "$PAQ/dist/render/tablero.html" ] || { echo "✗ el tablero no llegó al paquete: qm-web no tendría qué servir" >&2; exit 1; }
-echo "  ✓ el tablero viajó en el paquete"
+for asset in dashboard.js dashboard.css stacked.css responsive.css providers.json providers.png quartermaster.svg Geist-Variable.woff2 GeistMono-Variable.woff2 GeistPixel-Square.woff2; do
+  [ -s "$PAQ/dist/render/dashboard/$asset" ] || { echo "✗ falta $asset en el tablero empaquetado" >&2; exit 1; }
+done
+echo "  ✓ el tablero y sus activos viajaron en el paquete"
 
 echo "✓ el paquete de npm se instala y corre"

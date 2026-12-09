@@ -61,14 +61,14 @@ def main() -> int:
     sin_sesion = perfil("codex", "codex", None, ventana("weekly_all", "weekly", 27))
     a, b = qmi.piezas_de({"perfiles": [con_sesion, sin_sesion]})
 
-    if qmi._numero_de(a) != "14":
-        fallas.append(f"con sesión, el número tiene que ser la sesión (14) y es {qmi._numero_de(a)!r}")
-    if qmi._numero_de(b) != "27":
-        fallas.append(f"sin sesión, el número tiene que ser la semanal (27) y es {qmi._numero_de(b)!r}")
+    if qmi._numero_de(a) != "86":
+        fallas.append(f"con sesión, el número tiene que ser la sesión (86 % disponible) y es {qmi._numero_de(a)!r}")
+    if qmi._numero_de(b) != "73":
+        fallas.append(f"sin sesión, el número tiene que ser la semanal (73 % disponible) y es {qmi._numero_de(b)!r}")
 
     # Y que el medidor tenga algo adentro: la misma cuenta dibujada sin ninguna
     # ventana es la pista vacía, y la de 27 % tiene que pintar más que eso.
-    vacia = dict(b, corta=None)
+    vacia = dict(b, corta=None, libre=None)
     with tempfile.TemporaryDirectory() as d:
         qmi.dibujar_item([b], f"{d}/con.png")
         qmi.dibujar_item([vacia], f"{d}/vacia.png")

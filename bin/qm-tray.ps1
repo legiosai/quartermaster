@@ -133,7 +133,7 @@ if ($InstalarArranque) {
   $lnk.Arguments = $linea
   # 7 es minimizado: sin esto parpadea una consola en cada inicio de sesión.
   $lnk.WindowStyle = 7
-  $lnk.Description = 'quartermaster · cuota en la bandeja'
+  $lnk.Description = 'quartermaster · quota in the tray'
   $lnk.Save()
   Write-Host ('escrito: ' + $lnk.FullName)
   exit 0
@@ -224,7 +224,7 @@ $script:AvisoTropiezo = $false
 # El texto del item que refresca. Está en una constante porque lo comparan el
 # handler que cancela el cierre y el que pone «Actualizando…», y un literal
 # repetido en tres lados es un renombre que rompe dos de ellos en silencio.
-$ETIQUETA_ACTUALIZAR = 'Actualizar ahora'
+$ETIQUETA_ACTUALIZAR = 'Refresh now'
 
 $UMBRALES = @(80, 95)
 # Cada cuánto se le pide el número al endpoint. Son los mismos de qm-barra.swift.
@@ -483,8 +483,8 @@ function Reinicio($segundos) {
   # una ventana ya reiniciada —el fixture tiene tres— y no se ve leyendo el
   # código, que es por lo que sobrevivió acá después de estar arreglado allá.
   if ($null -eq $segundos) { return '' }
-  if ($segundos -lt 0) { return 'reinicio vencido' }
-  return "reinicia en $(Dur $segundos)"
+  if ($segundos -lt 0) { return 'Reset passed' }
+  return "resets in $(Dur $segundos)"
 }
 
 function EdadDe($v, $cuota) {
@@ -512,12 +512,12 @@ function EdadDeBarra($v) {
   $f = Faltan $v.medidoEn
   if ($null -eq $f) { return $null }
   $e = [int][math]::Max(0, -$f)
-  return "leída hace $(Dur $e)" + $(if ($e -ge $VIEJO_SEGUNDOS) { ' · vieja' } else { '' })
+  return "Read $(Dur $e) ago" + $(if ($e -ge $VIEJO_SEGUNDOS) { ' · stale' } else { '' })
 }
 
 function PieBarra($v, [string]$quieta = '') {
   # Lo que va abajo del medidor: la edad propia de la barra, y en la que frena,
-  # «sin cambios en la última hora» si la serie no se movió. Es el `pie` de
+  # «No change in the last hour» si la serie no se movió. Es el `pie` de
   # VistaCuenta._recorrer en bin/qm-indicator.
   #
   # El reinicio YA NO va acá: subió al renglón de la barra, al lado del
@@ -541,8 +541,8 @@ function EtiquetaDe($v) {
   $clave = if ($v.PSObject.Properties['clave'] -and $v.clave) { [string]$v.clave } else { '' }
   $grupo = if ($v.PSObject.Properties['grupo']) { $v.grupo } else { $null }
   $alcance = if ($v.PSObject.Properties['alcance']) { $v.alcance } else { $null }
-  if ($grupo -eq 'session' -or $clave -eq 'session' -or $clave -eq 'five_hour') { $base = 'Sesión' }
-  elseif ($grupo -eq 'weekly' -or $clave.StartsWith('weekly') -or $clave -eq 'seven_day') { $base = 'Semanal' }
+  if ($grupo -eq 'session' -or $clave -eq 'session' -or $clave -eq 'five_hour') { $base = 'Session' }
+  elseif ($grupo -eq 'weekly' -or $clave.StartsWith('weekly') -or $clave -eq 'seven_day') { $base = 'Weekly' }
   else { return (NombreVentana $v) }
   if ($alcance) { return "$base ($alcance)" }
   return $base
@@ -555,7 +555,7 @@ function EtiquetaDe($v) {
 # truncada: el servidor informa 03:59:59.6, y eso son las 04:00. Es
 # cuando_local() de bin/qm-indicator. Los días van escritos y no de la cultura
 # de la máquina, por lo mismo que el separador decimal: es parte del dibujo.
-$DIAS = @('dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb')
+$DIAS = @('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat')
 function CuandoLocal($iso) {
   if (-not $iso) { return $null }
   try { $c = [datetimeoffset]::Parse([string]$iso, [cultureinfo]::InvariantCulture) } catch { return $null }
@@ -578,7 +578,7 @@ function TokensCorto([double]$n) {
 }
 
 function FraseRitmo($p) {
-  # «4.5 pts/h · 100 % en 2h37m — antes del reinicio». Sólo cuando SUBE: es el
+  # «4.5 pts/h · 100 % in 2h37m · before reset». Sólo cuando SUBE: es el
   # renglón del ↗, y una flecha que sube al lado de «no sube» se contradice. Es
   # VistaCuenta.ritmo de bin/qm-indicator, y por eso ya no dice «después del
   # reinicio»: lo que no choca no tiene nada que avisar, y la curva ya dibuja
@@ -587,7 +587,7 @@ function FraseRitmo($p) {
   if (-not $p.PSObject.Properties['estado'] -or $p.estado -ne 'sube') { return $null }
   $seg = Faltan $p.techo
   # Una proyección con el techo en el PASADO ya no proyecta nada: se leía
-  # «100 % en vencido», que no quiere decir nada. Cuando ya tocaste el techo
+  # «100 % in vencido», que no quiere decir nada. Cuando ya tocaste el techo
   # la pregunta es cuándo te liberás, y ésa la contesta la cabecera del panel.
   if ($null -eq $seg -or $seg -le 0) { return $null }
   # Invariante y no la cultura de la máquina: con `n1`, una Windows en
@@ -595,8 +595,8 @@ function FraseRitmo($p) {
   # dejaban de coincidir entre sí y con macOS, que usa %.1f. El separador de
   # un número no es una decisión de localización acá: es parte del dibujo.
   $ritmo = ([double]$p.ritmoPuntosPorHora).ToString('0.0', [cultureinfo]::InvariantCulture)
-  $frase = "$ritmo pts/h · 100 % en $(Dur $seg)"
-  if ($p.chocasAntesDelReinicio) { $frase += ' — antes del reinicio' }
+  $frase = "$ritmo pts/h · 100 % in $(Dur $seg)"
+  if ($p.chocasAntesDelReinicio) { $frase += ' · before reset' }
   return $frase
 }
 
@@ -612,8 +612,8 @@ function SinCambios($ts, $ps) {
   if ($m.Maximum -ne $m.Minimum) { return $null }
   $mt = $ts | Measure-Object -Minimum -Maximum
   $horas = ($mt.Maximum - $mt.Minimum) / 3600000
-  if ($horas -lt 1) { return 'sin cambios en la última hora' }
-  return 'sin cambios en las últimas ' + $horas.ToString('0.0', [cultureinfo]::InvariantCulture) + ' h'
+  if ($horas -lt 1) { return 'No change in the last hour' }
+  return 'No change in the last ' + $horas.ToString('0.0', [cultureinfo]::InvariantCulture) + ' h'
 }
 
 # La proyección, en la forma en que se dibuja a continuación de la curva.
@@ -692,12 +692,12 @@ function RenglonesPresupuesto($pre, [string]$nombre = '') {
   # Con el nombre de la barra pegado, como en el terminal y en el tablero: la
   # tarjeta muestra tres ventanas y el número reparte UNA, y sin decir cuál
   # queda un 24.1 que no cierra con ninguno de los tres porcentajes de arriba.
-  $dia = "podés gastar $porDia %/día"
+  $dia = "you can spend $porDia %/day"
   if ($nombre) { $dia += " · $nombre" }
   elseif ($pre.PSObject.Properties['barra'] -and $pre.barra) { $dia += " · $($pre.barra)" }
   if ($pre.PSObject.Properties['gastadoHoy'] -and $null -ne $pre.gastadoHoy -and
       $pre.PSObject.Properties['restanteHoy'] -and $null -ne $pre.restanteHoy) {
-    return @($dia, "gastaste $(& $un $pre.gastadoHoy) % hoy · te queda $(& $un $pre.restanteHoy) %")
+    return @($dia, "spent $(& $un $pre.gastadoHoy) % today · $(& $un $pre.restanteHoy) % left")
   }
   if ($pre.PSObject.Properties['gastadoMedido'] -and $null -ne $pre.gastadoMedido -and
       $pre.PSObject.Properties['medidoDesde'] -and $null -ne $pre.medidoDesde) {
@@ -708,10 +708,10 @@ function RenglonesPresupuesto($pre, [string]$nombre = '') {
     # 14.3 - 14.0 daba «te queda 0.0 %» donde las otras cuatro pantallas
     # decían 0.3. Se corta un presupuesto entero de menos de 1 %.
     $queda = if ($pre.PSObject.Properties['restanteMedido'] -and $null -ne $pre.restanteMedido) { [double]$pre.restanteMedido } else { [math]::Max(0.0, $porDiaHoy - [double]$pre.gastadoMedido) }
-    return @($dia, "gastaste $(& $un $pre.gastadoMedido) % desde las $desde · te queda $(& $un $queda) %")
+    return @($dia, "spent $(& $un $pre.gastadoMedido) % since $desde · $(& $un $queda) % left")
   }
   $hoy = ([double]$pre.quedaHoy).ToString('0.0', [cultureinfo]::InvariantCulture)
-  return @($dia, "de acá a medianoche te toca $hoy %")
+  return @($dia, "$hoy % is yours until midnight")
 }
 
 # Qué parte del presupuesto de HOY ya se gastó, en porcentaje de ese
@@ -874,8 +874,8 @@ function RevisarLiberada([string]$perfil, $v) {
   $pctAntes = [double]@($antes)[1]
   # Ventana nueva, y en la anterior estabas contra el techo.
   if ($minuto -eq $minutoAntes -or $pctAntes -lt 80 -or $pct -ge $pctAntes) { return }
-  Globo "${perfil}: se reinició $(NombreVentana $v)" `
-    ("Estabas {0:d} % y ahora vas {1:d} %." -f [int][math]::Round($pctAntes), [int][math]::Round($pct)) `
+  Globo "${perfil}: $(NombreVentana $v) reset" `
+    ("Usage dropped from {0:d}% to {1:d}%." -f [int][math]::Round($pctAntes), [int][math]::Round($pct)) `
     $false
 }
 
@@ -1441,50 +1441,167 @@ function GlifoDormida($g, $color, [double]$x, [double]$y, [double]$lado) {
 
 # La marca de cada producto, dibujada: no hay ícono de sistema ni para Claude ni
 # para Codex. El asterisco es la forma de la de Claude; los chevrones, código.
-function GlifoProducto($g, [string]$producto, $color, [float]$x, [float]$y, [float]$lado, [float]$grosor = -1) {
-  # El grosor por defecto es el del panel, en píxeles lógicos: la escala la pone
-  # el Graphics (ver Pieza). El ícono de la bandeja lo pasa explícito: ése se
-  # dibuja a 32 px fijos y lo baja Windows, así que un trazo de 1,3 se le
-  # desaparece en el camino a 16.
-  if ($grosor -le 0) { $grosor = 1.3 }
-  $lapiz = New-Object System.Drawing.Pen($color, $grosor)
-  $lapiz.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-  $lapiz.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-  $cx = $x + $lado / 2; $cy = $y + $lado / 2
-  if ($producto -eq 'codex') {
-    # Los chevrones necesitan aire en el medio: pegados se fusionan y el glifo
-    # se lee como una «o».
-    $a = $lado * 0.30; $hueco = $lado * 0.20
-    $g.DrawLines($lapiz, [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF(($cx - $hueco), ($cy - $a))),
-        (New-Object System.Drawing.PointF(($cx - $hueco - $a * 0.85), $cy)),
-        (New-Object System.Drawing.PointF(($cx - $hueco), ($cy + $a)))))
-    $g.DrawLines($lapiz, [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF(($cx + $hueco), ($cy - $a))),
-        (New-Object System.Drawing.PointF(($cx + $hueco + $a * 0.85), $cy)),
-        (New-Object System.Drawing.PointF(($cx + $hueco), ($cy + $a)))))
-  } elseif ($producto -eq 'opencode' -or $producto -eq 'zai') {
-    $r0 = $lado * 0.34
-    $g.DrawPolygon($lapiz, [System.Drawing.PointF[]]@(
-        (New-Object System.Drawing.PointF($cx, ($cy - $r0))),
-        (New-Object System.Drawing.PointF(($cx + $r0), $cy)),
-        (New-Object System.Drawing.PointF($cx, ($cy + $r0))),
-        (New-Object System.Drawing.PointF(($cx - $r0), $cy))))
-  } else {
-    $r0 = $lado * 0.36
-    foreach ($k in 0..2) {
-      $ang = $k * [math]::PI / 3
-      $g.DrawLine($lapiz,
-        [float]($cx + $r0 * [math]::Cos($ang)), [float]($cy + $r0 * [math]::Sin($ang)),
-        [float]($cx - $r0 * [math]::Cos($ang)), [float]($cy - $r0 * [math]::Sin($ang)))
-    }
+# All renderers use the same transparent atlas. No provider request is made to draw a mark.
+$script:Marcas = $null
+$script:Atlas = $null
+foreach ($folder in 'dist/render/dashboard', 'src/render/dashboard') {
+  $dir = Join-Path (Split-Path $script:MiBin -Parent) $folder
+  if (Test-Path (Join-Path $dir 'providers.json')) {
+    $script:Marcas = Get-Content -LiteralPath (Join-Path $dir 'providers.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $script:Atlas = [System.Drawing.Bitmap]::FromFile((Join-Path $dir 'providers.png'))
+    break
   }
-  $lapiz.Dispose()
 }
 
-# Un degradé vertical del color, de $a0 arriba a $a1 abajo. El rectángulo es un
-# píxel más alto de cada lado: GDI+ repite el degradé en mosaico, y justo en el
-# borde la primera fila puede salir con el color del final.
+function Campo($obj, [string]$name) {
+  if ($null -ne $obj) {
+    $entry = $obj.PSObject.Properties[$name]
+    if ($null -ne $entry) { return $entry.Value }
+  }
+}
+
+function MarcaDe($p) {
+  if (-not $script:Marcas) { return }
+  $product = [string](Campo $p 'producto')
+  if ($product -eq 'opencode') { $ids = @((Campo $p 'plan'), (Campo $p 'perfil')) }
+  else { $ids = @((Campo $script:Marcas.products $product), $product) }
+  foreach ($id in $ids) {
+    if ($id -and $script:Marcas.marks.PSObject.Properties[[string]$id]) { return ([string]$id).ToLowerInvariant() }
+  }
+}
+
+function GlifoProducto($g, [string]$producto, [bool]$oscuro, [float]$x, [float]$y, [float]$lado) {
+  if (-not $script:Marcas -or -not $producto) { return }
+  $index = Campo $script:Marcas.marks $producto
+  if ($null -eq $index) { return }
+  if ($oscuro -and $index -eq $script:Marcas.marks.zai) { $index = $script:Marcas.marks.'zai-dark' }
+  $n = [int]$script:Marcas.cell
+  $cols = [int]$script:Marcas.columns
+  $dest = [System.Drawing.Rectangle]::new([int]$x,[int]$y,[int]$lado,[int]$lado)
+  $attr = New-Object System.Drawing.Imaging.ImageAttributes
+  try {
+    if ($oscuro) {
+      $matrix = New-Object System.Drawing.Imaging.ColorMatrix
+      $matrix.Matrix40 = 1; $matrix.Matrix41 = 1; $matrix.Matrix42 = 1
+      $attr.SetColorMatrix($matrix)
+    }
+    $g.DrawImage($script:Atlas, $dest, [int](($index % $cols)*$n), [int]([Math]::Floor($index/$cols)*$n),
+                 $n, $n, [System.Drawing.GraphicsUnit]::Pixel, $attr)
+  } finally { $attr.Dispose() }
+}
+
+function VentanasDe($p) {
+  if ($p.cuota.estado -ne 'ok') { return }
+  if ($p.cuota.PSObject.Properties['ventanas']) { return $p.cuota.ventanas }
+  return $p.cuota.mostrar
+}
+
+function ColumnaId($v) { return ([string]$v.clave + [char]31 + [string](Campo $v 'alcance')) }
+
+function ColumnasDe($profiles) {
+  $cols = [ordered]@{}
+  foreach ($p in $profiles) {
+    foreach ($v in @(VentanasDe $p)) {
+      if ($null -eq $v) { continue }
+      $key = ColumnaId $v
+      if ($cols.Contains($key)) { continue }
+      $scope = Campo $v 'alcance'
+      $label = if ($scope) { [string]$scope } else { EtiquetaDe $v }
+      $rank = if ($scope) { 2 } elseif ($v.clave -in 'session','five_hour') { 0 } elseif ($v.clave -in 'weekly_all','seven_day') { 1 } else { 2 }
+      $cols[$key] = [pscustomobject]@{ key=$key; label=$label; rank=$rank }
+    }
+  }
+  $cols.Values | Sort-Object rank,label
+}
+
+function Disponible($v) {
+  if ($null -eq $v -or (Campo $v 'vencida') -or $null -eq (Campo $v 'porcentaje')) { return }
+  $reset = Campo $v 'reinicia'
+  if ($reset -and (Faltan $reset) -le 0) { return }
+  return [math]::Max(0, [math]::Min(100, 100 - [double]$v.porcentaje))
+}
+
+function FilaCuotas($p, $cols) {
+  $stacked = $cols.Count -gt 3
+  $n = [math]::Max(1,[math]::Min(3,$cols.Count))
+  $rows = @{}
+  $stale = $false
+  if ($p) {
+    foreach ($v in @(VentanasDe $p)) {
+      if ($null -eq $v) { continue }
+      $rows[(ColumnaId $v)] = $v
+      if ((EdadDe $v $p.cuota) -ge $VIEJO_SEGUNDOS) { $stale = $true }
+    }
+  }
+  $head = if ($stacked) { 23 } else { 0 }
+  $block = 38 + $(if ($stacked) { 14 } else { 0 }) + $(if ($stale) { 13 } else { 0 })
+  $height = if (-not $p) { if ($stacked) { 51 } else { 70 } }
+    elseif (-not $rows.Count) { 49 }
+    else { $head + [math]::Max(1,[math]::Ceiling($cols.Count/$n)) * $block + 5 }
+  $part = Pieza $height
+  $g = $part.g
+  try {
+    FondoTarjeta $g $height
+    $right = $IX + $ANCHO_CONTENIDO
+    $nameWidth = if ($stacked) { 0 } else { 98 }
+    $width = ($ANCHO_CONTENIDO - $nameWidth)/$n
+    if (-not $p) {
+      GlifoProducto $g 'quartermaster' ([bool]$script:MenuOscuro) $IX 6 17
+      Escribir $g 'quartermaster' ($IX+22) 7 $script:FTitulo $script:Tinta
+      Escribir $g 'Quota remaining' $IX 31 $script:FChica $script:Tinta2
+      $zone = [datetimeoffset]::Now.ToString('zzz')
+      Escribir $g "Resets in UTC$zone" 0 31 $script:FEje $script:Tinta3 $right
+      if (-not $stacked) {
+        Escribir $g 'Profile' $IX 51 $script:FChica $script:Tinta3
+        for ($i=0; $i -lt $cols.Count; $i++) {
+          $edge = $IX + $nameWidth + ($i+1)*$width
+          Escribir $g $cols[$i].label 0 51 $script:FChica $script:Tinta3 $edge ($width-3)
+        }
+      }
+      $part.bmp.Tag = 'Quota remaining'
+    } else {
+      $name = Corto $p.perfil
+      $spoken = @($name)
+      GlifoProducto $g (MarcaDe $p) ([bool]$script:MenuOscuro) $IX 7 15
+      $labelWidth = if ($rows.Count -and -not $stacked) { $nameWidth-20 } else { $ANCHO_CONTENIDO-20 }
+      Escribir $g $name ($IX+20) 7 $script:FCabeceraSemi $script:Tinta -1 $labelWidth
+      if (-not $rows.Count) {
+        $status = if ((Campo (Campo $p 'relevancia') 'dormida')) { 'Inactive' } else { 'No reading' }
+        $why = @($status, (Campo $p.cuota 'frase')) | Where-Object { $_ }
+        $text = $why -join ' · '
+        Escribir $g $text ($IX+20) 26 $script:FChica $script:Tinta2 -1 ($ANCHO_CONTENIDO-20)
+        $spoken += $text
+      } else {
+        for ($i=0; $i -lt $cols.Count; $i++) {
+          $c = $cols[$i]
+          $v = $rows[$c.key]
+          $edge = $IX + $nameWidth + (($i % $n)+1)*$width
+          $y = 4 + $head + [math]::Floor($i/$n)*$block
+          if ($stacked) {
+            Escribir $g $c.label 0 $y $script:FEje $script:Tinta2 $edge ($width-3)
+            $y += 14
+          }
+          $remaining = Disponible $v
+          $value = if ($null -ne $remaining) { '{0:g}%' -f $remaining } else { '—' }
+          $reset = if ($null -eq $v) { '' } elseif ($null -eq $remaining) { 'Expired' }
+            elseif (Campo $v 'reinicia') { CuandoLocal $v.reinicia } else { 'Time unknown' }
+          Escribir $g $value 0 $y $script:FPct $script:Tinta $edge ($width-3)
+          Escribir $g $reset 0 ($y+16) $script:FEje $script:Tinta2 $edge ($width-3)
+          $spoken += "$($c.label) $value $reset"
+          if ($null -ne $remaining -and (EdadDe $v $p.cuota) -ge $VIEJO_SEGUNDOS) {
+            $age = "$(Dur (EdadDe $v $p.cuota)) ago"
+            Escribir $g $age 0 ($y+28) $script:FEje $script:Tinta3 $edge ($width-3)
+            $spoken += $age
+          }
+        }
+      }
+      $part.bmp.Tag = $spoken -join ', '
+    }
+  } finally { $g.Dispose() }
+  return $part.bmp
+}
+
+
 function Degrade([double]$y0, [double]$h, $color, [double]$a0, [double]$a1) {
   $r = New-Object System.Drawing.RectangleF([float]0, [float]($y0 - 1), [float]10, [float]($h + 2))
   return New-Object System.Drawing.Drawing2D.LinearGradientBrush($r, (Alfa $color $a0), (Alfa $color $a1),
@@ -1566,13 +1683,13 @@ function DibujarCurva($g, $m, [double]$x0, [double]$y0, [double]$w, [double]$h, 
   # Ni $desde ni $hasta: PowerShell no distingue mayúsculas, y -Desde es un
   # parámetro de este archivo.
   $primero = [math]::Round($ps[0]); $ultimo = [math]::Round($ps[$n - 1])
-  $rotulo = if ($primero -ne $ultimo) { "$primero → $ultimo %" } else { "$ultimo %, sin cambios" }
+  $rotulo = if ($primero -ne $ultimo) { "$primero → $ultimo %" } else { "$ultimo %, unchanged" }
   $yEje = $y0 + $h + 2
   if (-not $fut) {
     Escribir $g $rotulo $x0 $yEje $script:FEje $script:Tinta3
     $cola = if ($horas -ge 1) {
       'últimas ' + $horas.ToString('0.0', [cultureinfo]::InvariantCulture) + ' h'
-    } else { 'última hora' }
+    } else { 'Last hour' }
     Escribir $g $cola 0 $yEje $script:FEje $script:Tinta3 ($x0 + $w)
     return
   }
@@ -1584,13 +1701,13 @@ function DibujarCurva($g, $m, [double]$x0, [double]$y0, [double]$w, [double]$h, 
   $critico = $PALETA['critico']
   $reinicio = $fut.reinicioTxt
   if ($null -ne $fut.techo) {
-    $derTxt = if ($reinicio) { "reinicio $reinicio" } else { 'reinicio' }
+    $derTxt = if ($reinicio) { "Reset $reinicio" } else { 'Reset' }
     $colorDer = $script:Tinta3
   } elseif ([double]$fut.pFin -ge 100) {
     $derTxt = ('100 % ' + $fut.techoTxt).Trim()
     $colorDer = $critico
   } else {
-    $derTxt = ('~{0} % al reinicio' -f [math]::Round([double]$fut.pFin)) + $(if ($reinicio) { " · $reinicio" } else { '' })
+    $derTxt = ('~{0} % at reset' -f [math]::Round([double]$fut.pFin)) + $(if ($reinicio) { " · $reinicio" } else { '' })
     $colorDer = $script:Tinta3
   }
   Escribir $g $derTxt 0 $yEje $script:FEje $colorDer ($x0 + $w)
@@ -1640,7 +1757,7 @@ function DibujarFuturo($g, $fut, $e, [double]$x0, [double]$y0, [double]$w, [doub
     $g.DrawLine($l, [float]($xt + 2.6), [float]$yt, [float]$xf, [float]$yt)
     $l.Dispose()
     $seg = [int][math]::Floor(([double]$fut.fin - [double]$fut.techo) / 1000)
-    $texto = "sin cuota $(Dur $seg)"
+    $texto = "At limit for $(Dur $seg)"
     $tw = Ancho $g $texto $script:FEjeSemi
     $th = 1.19 * $script:FEjeSemi.Size
     if ($x0 + $w - $xt -ge $tw + 10) {
@@ -1745,7 +1862,7 @@ function ModeloCuenta($p, [int]$indice) {
   $edad = if ($cuota.PSObject.Properties['edadSegundos']) { $cuota.edadSegundos } else { $null }
   $vieja = [bool]($null -ne $edad -and [double]$edad -ge $VIEJO_SEGUNDOS)
   $leida = $null
-  if ($null -ne $edad) { $leida = "leída hace $(Dur ([int]$edad))" + $(if ($vieja) { ' · vieja' } else { '' }) }
+  if ($null -ne $edad) { $leida = "Read $(Dur ([int]$edad)) ago" + $(if ($vieja) { ' · stale' } else { '' }) }
   $cada = CadaCuanto $hist
 
   $plan = $null
@@ -1754,14 +1871,14 @@ function ModeloCuenta($p, [int]$indice) {
   elseif ($p.PSObject.Properties['plan'] -and $p.plan) { $plan = [string]$p.plan }
 
   return @{
-    producto    = $(if ($p.PSObject.Properties['producto'] -and $p.producto) { [string]$p.producto } else { 'claude' })
+    producto    = (MarcaDe $p)
     indice      = $indice
     titulo      = (Corto $p.perfil)
     cuenta      = $(if ($p.PSObject.Properties['cuenta'] -and $p.cuenta) { [string]$p.cuenta } else { $null })
     plan        = $plan
     leida       = $leida
     vieja       = $vieja
-    cada        = $(if ($null -ne $cada) { "cada ~$(Dur ([int]$cada))" } else { $null })
+    cada        = $(if ($null -ne $cada) { "every ~$(Dur ([int]$cada))" } else { $null })
     ts          = $ts
     ps          = $ps
     filas       = $filas
@@ -1807,7 +1924,7 @@ function RecorrerCuenta($g, $m, [bool]$dibujar) {
     if ($lugar -ge [math]::Min($wPlan, 48)) { $planArriba = [math]::Min($wPlan, $lugar) }
   }
   if ($dibujar) {
-    GlifoProducto $g $m.producto (ColorCuenta $m.indice ([bool]$script:MenuOscuro)) $ix ($y + 2) 13
+    GlifoProducto $g $m.producto ([bool]$script:MenuOscuro) $ix ($y + 2) 13
     Escribir $g $m.titulo $nx $y $script:FTitulo $script:Tinta -1 $wTitulo
     if ($null -ne $planArriba) {
       $cx = $nx + $wTitulo + 8
@@ -1943,7 +2060,7 @@ function DibujarPerfil($p, [int]$indice) {
 }
 
 # ── la cabecera ─────────────────────────────────────────────────────────
-# LO PRIMERO QUE TE FRENA.
+# HIGHEST USAGE.
 #
 # Es VistaResumen de GNOME y de macOS. Con varias cuentas la primera pregunta
 # no es «cómo va cada una» sino «cuál me frena y cuándo me suelta», y eso es una
@@ -1983,7 +2100,7 @@ function DibujarResumen($datos) {
 
   $x = $IX + $lado + 13
   $der = $IX + $ANCHO_CONTENIDO
-  EscribirEspaciado $g 'LO PRIMERO QUE TE FRENA' $x 9 $script:FRotulo $script:Tinta3 0.6
+  EscribirEspaciado $g 'HIGHEST USAGE' $x 9 $script:FRotulo $script:Tinta3 0.6
   $cifra = '{0}%' -f [math]::Round($pct)
   $yCifra = 20
   Escribir $g $cifra $x $yCifra $script:FCifra $script:Tinta
@@ -2000,13 +2117,13 @@ function DibujarResumen($datos) {
   # barra, que suele ser de una lectura más vieja que su cuenta.
   $seg = Faltan $v.reinicia
   $urgente = ($pct -ge 95)
-  if ($null -eq $seg) { $texto = 'sin reinicio informado'; $urgente = $false }
+  if ($null -eq $seg) { $texto = 'Reset time unknown'; $urgente = $false }
   elseif ($urgente -and $seg -gt 0) { $texto = "libre en $(Dur $seg)" }
   else { $texto = Reinicio $seg }
   $hora = CuandoLocal $v.reinicia
   if ($hora -and $null -ne $seg -and $seg -ge 0) { $texto += " · $hora" }
   $edad = if ($v.PSObject.Properties['medidoEn']) { Faltan $v.medidoEn } else { $null }
-  if ($null -ne $edad) { $texto += " · leída hace $(Dur ([int][math]::Max(0, -$edad)))" }
+  if ($null -ne $edad) { $texto += " · Read $(Dur ([int][math]::Max(0, -$edad))) ago" }
   Escribir $g $texto $x ($ALTO_RESUMEN - 23) $(if ($urgente) { $script:FCabeceraSemi } else { $script:FCabecera }) `
     $(if ($urgente) { $c } else { $script:Tinta2 }) -1 ($der - $x)
 
@@ -2060,7 +2177,7 @@ function DibujarSinCuota($calladas) {
   $g = $pz.g
   FondoTarjeta $g $alto
   $y = [double]$PAD_ARRIBA
-  EscribirEspaciado $g 'SIN NÚMERO DE CUOTA' $IX $y $script:FRotulo $script:Tinta3 0.6
+  EscribirEspaciado $g 'NO QUOTA READING' $IX $y $script:FRotulo $script:Tinta3 0.6
   $y += 18
   foreach ($gr in $grupos) {
     Escribir $g ($gr.nombres -join ' · ') $IX $y $script:FNombres $script:Tinta2 -1 $ANCHO_CONTENIDO
@@ -2080,7 +2197,7 @@ function DibujarSinCuota($calladas) {
 # alineado con el contenido de las tarjetas, como en GNOME.
 function DibujarPieLectura([double]$falta) {
   $pz = Pieza $ALTO_PIE
-  Escribir $pz.g "próxima lectura en $(CuentaRegresiva $falta)" $IX 4 $script:FChica $script:Tinta3
+  Escribir $pz.g "Next reading in $(CuentaRegresiva $falta)" $IX 4 $script:FChica $script:Tinta3
   $pz.g.Dispose()
   return $pz.bmp
 }
@@ -2174,7 +2291,7 @@ function IconoCuenta([string]$producto, $colorCuenta, $corta, [string]$nivelCort
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $g.Clear([System.Drawing.Color]::Transparent)
 
-  GlifoProducto $g $producto $colorCuenta 0 6 20 2.4
+  GlifoProducto $g $producto ([bool]$script:BarraOscura) 0 6 20
 
   # El medidor es la ventana CORTA —la sesión de 5 h, o la semanal si el plan no
   # tiene sesión—: es la que te frena AHORA y la única que se mueve dentro del
@@ -2309,7 +2426,7 @@ function ResolverQm {
         $r.Qm = $QmLinux
         $r.Web = 'qm-web'
       } else {
-        $r.Motivo = 'no encuentro qm.cmd ni wsl.exe: instalá quartermaster o pasame -Qm <ruta>'
+        $r.Motivo = 'Could not find qm.cmd or wsl.exe. Install Quartermaster or specify -Qm <path>.'
       }
     }
   }
@@ -2375,7 +2492,7 @@ function Leer {
     return ($texto | ConvertFrom-Json)
   }
 
-  $psi = PsiQm '--json --breve'
+  $psi = PsiQm '--json --breve --idioma=en'
   if ($null -eq $psi) { return (ResolverQm).Motivo }
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
@@ -2385,17 +2502,17 @@ function Leer {
     $p = [System.Diagnostics.Process]::Start($psi)
     $salida = $p.StandardOutput.ReadToEnd()
     $err = $p.StandardError.ReadToEnd()
-    if (-not $p.WaitForExit(20000)) { try { $p.Kill() } catch { }; return 'qm tardó más de 20 s' }
+    if (-not $p.WaitForExit(20000)) { try { $p.Kill() } catch { }; return 'qm timed out after 20 s' }
   } catch {
-    return "no pude correr qm: $($_.Exception.Message)"
+    return "Could not run qm: $($_.Exception.Message)"
   }
   # 3 es "cruzaste el umbral", no un error.
   if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3) {
     $linea = (($err + $salida).Trim() -split "`n")[0]
-    if (-not $linea) { $linea = 'sin detalle' }
-    return "qm salió $($p.ExitCode): $linea"
+    if (-not $linea) { $linea = 'No details' }
+    return "qm exited $($p.ExitCode): $linea"
   }
-  try { return ($salida | ConvertFrom-Json) } catch { return 'qm no devolvió JSON' }
+  try { return ($salida | ConvertFrom-Json) } catch { return 'qm returned invalid JSON' }
 }
 
 # `Leer` devuelve un OBJETO cuando pudo y una FRASE cuando no. Esa frase se
@@ -2654,6 +2771,7 @@ function ActualizarAhora {
 
 function FilaImagen($bmp) {
   $pb = New-Object System.Windows.Forms.PictureBox
+  $pb.AccessibleName = [string]$bmp.Tag
   $pb.Image = $bmp
   $pb.Size = $bmp.Size
   $pb.Margin = New-Object System.Windows.Forms.Padding(0)
@@ -2736,7 +2854,7 @@ function RevisarAvisos([string]$perfil, $ventanas, $frena, $proy, [bool]$chocas)
     foreach ($u in $UMBRALES) {
       if ($pct -ge $u) {
         $seg = Faltan $v.reinicia
-        $cola = if ($null -ne $seg) { " Se reinicia en $(Dur $seg)." } else { '' }
+        $cola = if ($null -ne $seg) { " Resets in $(Dur $seg)." } else { '' }
         Avisar "$base|$u" ("{0}: {1:d}% de {2}" -f $perfil, [int][math]::Round($pct), $nombre) `
           "Pasaste el $u%.$cola" ($u -ge 95)
       }
@@ -2748,9 +2866,9 @@ function RevisarAvisos([string]$perfil, $ventanas, $frena, $proy, [bool]$chocas)
     $base = "$perfil|$(NombreVentana $frena)|$(AlMinuto $frena.reinicia)"
     $seg = Faltan $proy.techo
     if ($null -eq $seg) { $seg = 0 }
-    Avisar "$base|choque" "${perfil}: a este ritmo llegás al 100%" `
+    Avisar "$base|choque" "${perfil}: projected to reach 100%" `
       ("$(([double]$proy.ritmoPuntosPorHora).ToString('0.0', [cultureinfo]::InvariantCulture)) pts/h — " +
-       "tocás el techo en $(Dur $seg), antes de que la ventana se reinicie.") $true
+       "Limit in $(Dur $seg), before reset.") $true
   }
 }
 
@@ -2892,7 +3010,7 @@ function ArmarMenu($mn, $piezas, [string]$frase) {
   # guarda y se aplica en el acto — sin reiniciar nada.
   $subIconos = $null
   if (@($script:ClavesConocidas).Count) {
-    $sub = New-Object System.Windows.Forms.ToolStripMenuItem('Íconos en la bandeja')
+    $sub = New-Object System.Windows.Forms.ToolStripMenuItem('Tray icons')
     $sub.ForeColor = $script:Tinta
     foreach ($k in @($script:ClavesConocidas)) {
       $rotulo = if ($k -eq 'general') { 'general  (todas las cuentas)' } else { $k }
@@ -2915,8 +3033,8 @@ function ArmarMenu($mn, $piezas, [string]$frase) {
   # que deshacer el «Actualizando…»: se fue con el item viejo.
   foreach ($par in @(
       @{ t = $ETIQUETA_ACTUALIZAR; a = { ActualizarAhora } },
-      @{ t = 'Abrir tablero'; a = { AbrirTablero } },
-      @{ t = 'Salir'; a = { $script:Ctx.ExitThread() } }
+      @{ t = 'Open dashboard'; a = { AbrirTablero } },
+      @{ t = 'Quit Quartermaster'; a = { $script:Ctx.ExitThread() } }
     )) {
     $it = New-Object System.Windows.Forms.ToolStripMenuItem($par.t)
     $it.ForeColor = $script:Tinta
@@ -3036,8 +3154,10 @@ function ModeloPaneles($datos, [bool]$avisar) {
   $mueven = @()
   $general = @()
 
-  $resumen = DibujarResumen $datos
-  if ($resumen) { $bitmaps += $resumen; $general += $resumen }
+  $cols = @(ColumnasDe $datos.perfiles)
+  $header = FilaCuotas $null $cols
+  $bitmaps += $header
+  $general += $header
 
   # El índice del color de cuenta avanza sólo con las que dejaron número, igual
   # que iCuenta en qm-barra.swift: una cuenta muda no gasta un color, así que
@@ -3045,6 +3165,9 @@ function ModeloPaneles($datos, [bool]$avisar) {
   $iCuenta = 0
   $calladas = @()
   foreach ($p in $datos.perfiles) {
+    $row = FilaCuotas $p $cols
+    $bitmaps += $row
+    $general += $row
     $cuota = $p.cuota
     $nombre = Corto $p.perfil
     # El del ÍCONO, que va sobre la barra de tareas y puede no ser el mismo.
@@ -3062,7 +3185,7 @@ function ModeloPaneles($datos, [bool]$avisar) {
     # arrastrándolo. Un lugar fijo por perfil, con el medidor vacío cuando no
     # hay número, cuesta un cuadradito y salva esa decisión.
     if ($cuota.estado -ne 'ok') {
-      $frase = if ($cuota.PSObject.Properties['frase']) { $cuota.frase } else { 'sin cuota' }
+      $frase = if ($cuota.PSObject.Properties['frase']) { $cuota.frase } else { 'No quota reading' }
       # En el PANEL general las mudas van juntas al final, en una sola tarjeta:
       # una tarjeta de 340 px por frase corta llenaba la pantalla de lo que NO
       # se sabe. En su panel propio va la frase sola, que es la respuesta
@@ -3083,7 +3206,7 @@ function ModeloPaneles($datos, [bool]$avisar) {
       $paneles[$nombre] = @($suya)
       $tira += @{
         clave = $nombre
-        icono = (IconoCuenta $p.producto $colorCuenta $null 'ok')
+        icono = (IconoCuenta (MarcaDe $p) $colorCuenta $null 'ok')
         texto = "$nombre · $frase"
       }
       continue
@@ -3091,7 +3214,6 @@ function ModeloPaneles($datos, [bool]$avisar) {
 
     $bmp = DibujarPerfil $p $iCuenta
     $bitmaps += $bmp
-    $general += $bmp
     $paneles[$nombre] = @($bmp)
     $iCuenta++
 
@@ -3118,15 +3240,14 @@ function ModeloPaneles($datos, [bool]$avisar) {
         ([bool]($corta.preocupa -or ($chocas -and $null -ne $peor -and $corta.clave -eq $peor.clave)))
     } else { 'ok' }
     $partes = @($nombre)
-    if ($null -ne $diario) {
-      $partes += ('hoy {0:d}% del día' -f [int][math]::Round($diario))
+    foreach ($v in @($ses, $sem)) {
+      $remaining = Disponible $v
+      if ($null -ne $remaining) { $partes += ('{0} {1}{2:g}% left' -f (EtiquetaDe $v), $viejo, $remaining) }
     }
-    if ($null -ne $ses) { $partes += ('sesión {0}{1:d}%' -f $viejo, [int][math]::Round($ses.porcentaje)) }
-    if ($null -ne $sem) { $partes += ('{0} {1:d}%' -f (NombreVentana $sem), [int][math]::Round($sem.porcentaje)) }
     $tira += @{
       clave = $nombre
-      icono = (IconoCuenta $p.producto $colorCuenta `
-          $(if ($null -ne $corta) { [int]$corta.porcentaje } else { $null }) $nivelCorta)
+      icono = (IconoCuenta (MarcaDe $p) $colorCuenta `
+          $(Disponible $corta) $nivelCorta)
       texto = ($partes -join ' · ')
     }
 
@@ -3151,8 +3272,7 @@ function ModeloPaneles($datos, [bool]$avisar) {
 
   # Las mudas, todas juntas y al final del panel general: lo que no se sabe va
   # después de lo que sí.
-  $sin = DibujarSinCuota $calladas
-  if ($sin) { $bitmaps += $sin; $general += $sin }
+
 
   if ($avisar) {
     $script:Alto = $pico
@@ -3168,9 +3288,9 @@ function ModeloPaneles($datos, [bool]$avisar) {
   $tira = @(@{
       clave = 'general'
       icono = (IconoGeneral $pico $nivelPico)
-      texto = ('quartermaster · {0} cuenta(s) · lo peor {1:d}%' -f $iCuenta, [int][math]::Round($pico))
+      texto = ('quartermaster · {0} profiles with a reading' -f $iCuenta, [int][math]::Round($pico))
     }) + $tira
-  if (-not $general.Count) { $frases['general'] = 'qm no encontró ningún perfil' }
+  if (-not @($datos.perfiles).Count) { $frases['general'] = 'No profiles found' }
 
   return @{ paneles = $paneles; frases = $frases; tira = $tira; bitmaps = $bitmaps }
 }

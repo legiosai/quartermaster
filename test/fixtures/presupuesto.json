@@ -23,7 +23,8 @@
         "horasHoy": 8.5,
         "horasRestantes": 129.4
       },
-      "esperado": "podés gastar 16.1 %/día · gastaste 14.0 % desde las {desde} · te queda 2.1 %"
+      "esperado": "podés gastar 16.1 %/día · gastaste 14.0 % desde las {desde} · te queda 2.1 %",
+      "esperadoEn": "you can spend 16.1 %/day · spent 14.0 % since {desde} · 2.1 % left"
     },
     {
       "nombre": "el historial cubre el día: la rama «hoy», con las dos cuentas separadas",
@@ -45,7 +46,8 @@
         "horasHoy": 6,
         "horasRestantes": 100
       },
-      "esperado": "podés gastar 19.3 %/día · gastaste 17.0 % hoy · te queda 2.3 %"
+      "esperado": "podés gastar 19.3 %/día · gastaste 17.0 % hoy · te queda 2.3 %",
+      "esperadoEn": "you can spend 19.3 %/day · spent 17.0 % today · 2.3 % left"
     },
     {
       "nombre": "sin medición: el reparto por hora, dicho como lo que es",
@@ -67,7 +69,8 @@
         "horasHoy": 10,
         "horasRestantes": 90
       },
-      "esperado": "podés gastar 16.0 %/día · de acá a medianoche te toca 6.7 %"
+      "esperado": "podés gastar 16.0 %/día · de acá a medianoche te toca 6.7 %",
+      "esperadoEn": "you can spend 16.0 %/day · 6.7 % is yours until midnight"
     },
     {
       "nombre": "gastar EXACTAMENTE el presupuesto del día deja cero, no pasado",
@@ -89,7 +92,8 @@
         "horasHoy": 8,
         "horasRestantes": 113
       },
-      "esperado": "podés gastar 18.0 %/día · gastaste 18.0 % desde las {desde} · te queda 0.0 %"
+      "esperado": "podés gastar 18.0 %/día · gastaste 18.0 % desde las {desde} · te queda 0.0 %",
+      "esperadoEn": "you can spend 18.0 %/day · spent 18.0 % since {desde} · 0.0 % left"
     },
     {
       "nombre": "la ventana en 100 %: no hay presupuesto de acá en adelante y el saldo es cero",
@@ -111,7 +115,8 @@
         "horasHoy": 4,
         "horasRestantes": 80
       },
-      "esperado": "podés gastar 0.8 %/día · gastaste 3.0 % desde las {desde} · te queda 0.0 %"
+      "esperado": "podés gastar 0.8 %/día · gastaste 3.0 % desde las {desde} · te queda 0.0 %",
+      "esperadoEn": "you can spend 0.8 %/day · spent 3.0 % since {desde} · 0.0 % left"
     },
     {
       "nombre": "un qm anterior, sin los campos nuevos: todas caen a la misma cuenta vieja",
@@ -131,7 +136,8 @@
         "horasRestantes": 129.4,
         "restanteHoy": null
       },
-      "esperado": "podés gastar 14.3 %/día · gastaste 14.0 % desde las {desde} · te queda 0.3 %"
+      "esperado": "podés gastar 14.3 %/día · gastaste 14.0 % desde las {desde} · te queda 0.3 %",
+      "esperadoEn": "you can spend 14.3 %/day · spent 14.0 % since {desde} · 0.3 % left"
     }
   ]
 }

@@ -81,15 +81,15 @@ let enVuelo = null;
 function estado() {
   if (enVuelo) return enVuelo;
   enVuelo = new Promise((resolver) => {
-    correrQm(['--json', `--dias=${opciones.dias}`], { maxBuffer: 32 << 20 }, (err, salida, errSalida) => {
+    correrQm(['--json', '--idioma=en', `--dias=${opciones.dias}`], { maxBuffer: 32 << 20 }, (err, salida, errSalida) => {
       enVuelo = null;
       if (err && !salida) {
         // Silencio es el bug (SOUL.md): si no hay número, hay una frase.
         resolver({
           ok: false,
           cuerpo: {
-            error: 'qm no pudo leer el estado',
-            detalle: (errSalida || err.message || '').trim() || 'sin detalle',
+            error: 'Could not read quota from qm',
+            detalle: (errSalida || err.message || '').trim() || 'No further details',
           },
         });
         return;
@@ -99,7 +99,7 @@ function estado() {
       } catch (e) {
         resolver({
           ok: false,
-          cuerpo: { error: 'qm no devolvió JSON', detalle: (errSalida || String(e)).trim().slice(0, 4000) },
+          cuerpo: { error: 'qm returned invalid JSON', detalle: (errSalida || String(e)).trim().slice(0, 4000) },
         });
       }
     });
@@ -108,6 +108,12 @@ function estado() {
 }
 
 // ── servidor ────────────────────────────────────────────────────────────
+const TIPOS = new Map([
+  ['.css', 'text/css; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
+  ['.woff2', 'font/woff2'], ['.png', 'image/png'], ['.svg', 'image/svg+xml'],
+  ['.json', 'application/json; charset=utf-8'],
+]);
+
 const servidor = http.createServer(async (pedido, respuesta) => {
   const ruta = (pedido.url || '/').split('?')[0];
 
@@ -121,38 +127,58 @@ const servidor = http.createServer(async (pedido, respuesta) => {
     return;
   }
 
-  if (ruta === '/' || ruta === '/index.html') {
-    fs.readFile(PAGINA, (err, buf) => {
+  const asset = /^\/assets\/([\w.-]+)$/.exec(ruta)?.[1];
+  const tipo = asset && TIPOS.get(path.extname(asset));
+  const pagina = ruta === '/' || ruta === '/index.html';
+  if (pagina || tipo) {
+    const archivo = pagina ? PAGINA : path.join(path.dirname(PAGINA), 'dashboard', asset);
+    fs.readFile(archivo, (err, buf) => {
       if (err) {
-        respuesta.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-        respuesta.end(`no encuentro el tablero en ${PAGINA}\n`);
+        respuesta.writeHead(pagina ? 500 : 404, { 'content-type': 'text/plain; charset=utf-8' });
+        respuesta.end(pagina ? 'Dashboard unavailable.\n' : 'Asset not found.\n');
         return;
       }
-      respuesta.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      respuesta.writeHead(200, {
+        'content-type': pagina ? 'text/html; charset=utf-8' : tipo,
+        'cache-control': pagina ? 'no-store' : 'no-cache',
+        'x-content-type-options': 'nosniff',
+        'x-quartermaster': 'dashboard',
+      });
       respuesta.end(buf);
     });
     return;
   }
 
   respuesta.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
-  respuesta.end('no hay nada acá\n');
+  respuesta.end('Not found.\n');
 });
 
+const url = `http://127.0.0.1:${opciones.puerto}`;
+function abrirNavegador() {
+  const abridor = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
+  execFile(abridor, [url], () => {});
+}
+
 servidor.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') {
-    console.error(`el puerto ${opciones.puerto} ya está ocupado.\n\n  qm-web --puerto=${opciones.puerto + 1}\n`);
-    process.exit(1);
-  }
-  throw e;
+  if (e.code !== 'EADDRINUSE') throw e;
+  const ocupado = () => {
+    console.error(`Port ${opciones.puerto} is in use. Try qm-web --puerto=${opciones.puerto + 1}.`);
+    process.exitCode = 1;
+  };
+  if (!opciones.abrir) return ocupado();
+  // A second desktop click should open the existing dashboard.
+  const check = http.get(url, { timeout: 1500 }, (r) => {
+    r.resume();
+    if (r.headers['x-quartermaster'] === 'dashboard') abrirNavegador();
+    else ocupado();
+  });
+  check.on('timeout', () => check.destroy(new Error('timeout')));
+  check.on('error', ocupado);
 });
 
 servidor.listen(opciones.puerto, '127.0.0.1', () => {
-  const url = `http://127.0.0.1:${opciones.puerto}`;
-  console.log(`quartermaster · tablero en ${url}`);
-  console.log('sólo en 127.0.0.1 · ctrl-c para salir');
-  if (!opciones.abrir) return;
-  const abridor = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
-  execFile(abridor, [url], () => {});
+  console.log(`Quartermaster dashboard · ${url}`);
+  if (opciones.abrir) abrirNavegador();
 });
 
 for (const senal of ['SIGINT', 'SIGTERM']) {

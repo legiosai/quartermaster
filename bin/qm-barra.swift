@@ -49,7 +49,6 @@ let VIGIA_PLAZO: TimeInterval = 20 * 60
 /// La lectura del disco no tiene piso: es gratis y la dispara el vigía.
 let MINIMO_RED: TimeInterval = 60
 let UMBRALES = [80, 95]
-let ANCHO_BARRA = 12
 let VIEJO_SEGUNDOS = 6 * 3600
 
 /// La raíz del repo. El binario compilado vive en ~/.cache, así que derivarla
@@ -123,67 +122,49 @@ enum Nivel {
     }
 }
 
-/// El color con que se identifica cada cuenta.
-///
-/// Deliberadamente lejos de la paleta de estado: los colores de estado están
-/// reservados y no pueden significar además «esta es la cuenta 2». Por eso acá
-/// no hay ni verde ni ámbar ni rojo — azul, violeta y magenta no se confunden
-/// con «vas bien» ni con «te frenaste».
-func colorCuenta(_ i: Int) -> NSColor {
-    let claro: [NSColor] = [
-        NSColor(srgbRed: 0.165, green: 0.471, blue: 0.839, alpha: 1),  // #2a78d6
-        NSColor(srgbRed: 0.290, green: 0.227, blue: 0.655, alpha: 1),  // #4a3aa7
-        NSColor(srgbRed: 0.910, green: 0.482, blue: 0.643, alpha: 1),  // #e87ba4
-    ]
-    let oscuro: [NSColor] = [
-        NSColor(srgbRed: 0.224, green: 0.529, blue: 0.898, alpha: 1),  // #3987e5
-        NSColor(srgbRed: 0.565, green: 0.522, blue: 0.914, alpha: 1),  // #9085e9
-        NSColor(srgbRed: 0.835, green: 0.318, blue: 0.506, alpha: 1),  // #d55181
-    ]
-    return NSColor(name: nil) { ap in
-        let tabla = ap.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? oscuro : claro
-        return tabla[i % tabla.count]
-    }
-}
+/// The browser and AppKit use the same local artwork and provider IDs.
+struct ProviderAtlas: Decodable {
+    let cell: Int
+    let columns: Int
+    let rows: Int
+    let products: [String: String]
+    let marks: [String: Int]
 
-/// La marca de cada producto, dibujada: SF Symbols no trae ni la de Claude ni
-/// la de Codex. El asterisco es la forma de la de Claude; los chevrones, código.
-func glifoProducto(_ producto: String, _ color: NSColor, _ lado: CGFloat) -> NSImage {
-    NSImage(size: NSSize(width: lado, height: lado), flipped: false) { r in
-        let c = NSPoint(x: r.midX, y: r.midY)
-        let t = NSBezierPath()
-        t.lineWidth = 1.3
-        t.lineCapStyle = .round
-        if producto == "opencode" {
-            // Un rombo: ni asterisco ni chevrones, y se distingue de los dos a
-            // 9 px, que es lo único que se le pide a un glifo de barra.
-            let r0 = lado * 0.34
-            t.move(to: NSPoint(x: c.x, y: c.y + r0))
-            t.line(to: NSPoint(x: c.x + r0, y: c.y))
-            t.line(to: NSPoint(x: c.x, y: c.y - r0))
-            t.line(to: NSPoint(x: c.x - r0, y: c.y))
-            t.close()
-        } else if producto == "codex" {
-            // Los chevrones necesitan aire en el medio: pegados, y con la punta
-            // redondeada, a 10 px se fusionan y el glifo se lee como una «o».
-            let a = lado * 0.30, hueco = lado * 0.20
-            t.move(to: NSPoint(x: c.x - hueco, y: c.y + a))
-            t.line(to: NSPoint(x: c.x - hueco - a * 0.85, y: c.y))
-            t.line(to: NSPoint(x: c.x - hueco, y: c.y - a))
-            t.move(to: NSPoint(x: c.x + hueco, y: c.y + a))
-            t.line(to: NSPoint(x: c.x + hueco + a * 0.85, y: c.y))
-            t.line(to: NSPoint(x: c.x + hueco, y: c.y - a))
-        } else {
-            let r0 = lado * 0.36
-            for k in 0..<3 {
-                let ang = Double(k) * Double.pi / 3
-                t.move(to: NSPoint(x: c.x + r0 * CGFloat(cos(ang)), y: c.y + r0 * CGFloat(sin(ang))))
-                t.line(to: NSPoint(x: c.x - r0 * CGFloat(cos(ang)), y: c.y - r0 * CGFloat(sin(ang))))
-            }
+    static let directory = ["dist/render/dashboard", "src/render/dashboard"]
+        .map { RAIZ.appendingPathComponent($0) }
+        .first { FileManager.default.fileExists(atPath: $0.appendingPathComponent("providers.json").path) }
+    static let shared: ProviderAtlas? = directory
+        .flatMap { try? Data(contentsOf: $0.appendingPathComponent("providers.json")) }
+        .flatMap { try? JSONDecoder().decode(ProviderAtlas.self, from: $0) }
+    static let artwork: CGImage? = directory
+        .flatMap { NSImage(contentsOf: $0.appendingPathComponent("providers.png")) }
+        .flatMap { $0.cgImage(forProposedRect: nil, context: nil, hints: nil) }
+
+    func provider(_ profile: PerfilVista) -> String? {
+        let ids = profile.producto == "opencode"
+            ? [profile.providerID, profile.nombre]
+            : [products[profile.producto] ?? profile.producto]
+        return ids.compactMap { $0?.trimmingCharacters(in: .whitespaces).lowercased() }
+            .first { marks[$0] != nil }
+    }
+
+    func image(_ id: String?, size: CGFloat) -> NSImage? {
+        guard let id, let index = marks[id], let art = Self.artwork else { return nil }
+        func tile(_ n: Int) -> CGImage? {
+            art.cropping(to: CGRect(x: n % columns * cell, y: n / columns * cell, width: cell, height: cell))
         }
-        color.setStroke()
-        t.stroke()
-        return true
+        guard let light = tile(index) else { return nil }
+        let dark = index == marks["zai"] ? marks["zai-dark"].flatMap(tile) ?? light : light
+        return NSImage(size: NSSize(width: size, height: size), flipped: false) { rect in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            let night = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ctx.saveGState()
+            ctx.clip(to: rect, mask: night ? dark : light)
+            ctx.setFillColor((night ? NSColor.white : NSColor.black).cgColor)
+            ctx.fill(rect)
+            ctx.restoreGState()
+            return true
+        }
     }
 }
 
@@ -209,21 +190,16 @@ func corto(_ nombre: String) -> String {
 /// imprime el CLI— y está congelado en test/fixtures/duraciones.json.
 /// `make gate-duraciones` corre las cuatro implementaciones y las compara.
 ///
-/// Antes esta decía "ya", "1h" y "1d0h" donde el CLI decía "vencido", "1h00m" y
+/// Antes esta decía "ya", "1h" y "1d0h" donde el CLI decía "Expired", "1h00m" y
 /// "1d". Eran dos convenciones conviviendo, y sobrevivieron porque nadie había
 /// comparado una GUI contra el CLI.
 func duracion(_ segundos: Int) -> String {
-    if segundos < 0 { return "vencido" }
+    if segundos < 0 { return "Expired" }
     let h = segundos / 3600, m = (segundos % 3600) / 60
     if h >= 24 { return h % 24 == 0 ? "\(h / 24)d" : "\(h / 24)d\(h % 24)h" }
     if h > 0 { return String(format: "%dh%02dm", h, m) }
     if m > 0 { return "\(m)m" }
     return "\(segundos)s"
-}
-
-func barraTexto(_ pct: Int) -> String {
-    let llenos = max(0, min(ANCHO_BARRA, Int((Double(pct) / 100.0 * Double(ANCHO_BARRA)).rounded())))
-    return String(repeating: "█", count: llenos) + String(repeating: "░", count: ANCHO_BARRA - llenos)
 }
 
 // ── el dato ──────────────────────────────────────────────────────────────
@@ -242,6 +218,18 @@ struct Ventana {
     /// recién y el resto de la última lectura del endpoint. nil = la de la
     /// cuenta. Con valor por defecto para que el `Lider` no tenga que pasarlo.
     var medidoEn: Date? = nil
+    var vencida = false
+    var columnID: [String] { [clave, alcance ?? ""] }
+    var columnTitle: String { alcance ?? etiquetaDe(self) }
+    var order: Int {
+        if alcance != nil { return 2 }
+        switch clave {
+        case "session", "five_hour": return 0
+        case "weekly_all", "seven_day": return 1
+        default: return 2
+        }
+    }
+    func current(at now: Date) -> Bool { !vencida && (reinicia.map { $0 > now } ?? true) }
 
     var nombre: String { alcance == nil ? clave : "\(clave) (\(alcance!))" }
 
@@ -296,43 +284,25 @@ enum Presupuesto {
     }
 }
 
-/// Lo que hay que decir de una cuenta arriba: la sesión de 5 h, la barra que
-/// frena antes, y dos banderas que NO son lo mismo.
-///
-/// `viejo` califica al número —este 23 es de hace rato— así que viaja pegado a
-/// él, como `~23`. `alerta` es del estado de la cuenta, y ese NO se escribe al
-/// lado del número de la sesión: el aviso puede ser de la barra semanal, y un
-/// `23!` diría que lo alarmante es la sesión, que es falso. La alerta la lleva
-/// el color del medidor de la derecha, que es justamente el de esa barra.
-/// Dos canales por cuenta, cada uno SIEMPRE con el mismo significado: el
-/// medidor es la sesión de 5 h —la ventana que frena ahora— y el número es esa
-/// misma sesión escrita, para poder leerla sin medir el alto a ojo.
-///
-/// Antes el medidor mostraba «la que frena antes», que a veces era la semanal y
-/// a veces la sesión — y cuando era la sesión, dibujaba lo mismo que ya decía
-/// el número al lado. Un encoding que cambia de significado según el dato no se
-/// puede leer de un vistazo, que es lo único que hace la barra de menú.
+/// Lecturas de la ventana corta, usadas por el item y el sondeo.
 struct Trozo {
     let nombre: String
     let producto: String
-    let indice: Int
     /// La sesión de 5 h, si el plan la tiene.
     let sesion: Int?
-    let sesionAlerta: Bool
     /// La peor de las semanales: «¿llego al final?». Ya no va como medidor —se
     /// movía dos píxeles por día, así que a media semana estaba siempre por la
     /// mitad— pero sigue contando para el aviso.
     let semanal: Int?
-    let semanalAlerta: Bool
     /// La ventana corta: «¿puedo seguir ahora?». Va como medidor y como número.
     /// Es la sesión o, si el plan no tiene sesión —Codex Pro, medido el
     /// 2026-09-27: `sesion: null` y sólo `weekly_all`—, la semanal: ahí ES la
     /// que te frena ahora, y sin ella la cuenta quedaba sin número ni medidor.
     var corta: Int? { sesion ?? semanal }
-    var cortaAlerta: Bool { sesion != nil ? sesionAlerta : semanalAlerta }
-    /// Cuánto del presupuesto de HOY ya se gastó. No se dibuja: va en la
-    /// descripción accesible, donde sí hay lugar para los tres números.
-    let diario: Int?
+    var availableUsed: Int? {
+        let reset = sesion != nil ? reiniciaSesion : reiniciaSemanal
+        return (reset.map { $0 <= Date() } ?? false) ? nil : corta
+    }
     let viejo: Bool
     /// Lo que hace falta para decidir si se le pregunta al endpoint: el nombre
     /// completo del perfil —el que entiende `--cuentas`—, cuándo se reinicia
@@ -377,6 +347,14 @@ struct PerfilVista {
     let directorio: String
     let cuenta: String?
     let plan: String?
+    let providerID: String?
+    let windows: [Ventana]
+    var inOverview: Bool { !dormida && hayNumero && !windows.isEmpty }
+    var displayName: String {
+        if producto == "codex", nombre == "codex" { return "Codex" }
+        if producto == "claude", nombre == ".claude" { return "Main" }
+        return producto == "claude" ? corto(nombre) : nombre
+    }
     let credencial: String
     let hayNumero: Bool
     let frase: String?
@@ -388,7 +366,9 @@ struct PerfilVista {
     let frena: Ventana?
     let sesion: Ventana?
     let semanal: Ventana?
-    let edadSegundos: Int?
+    let measuredAt: Date?
+    let fallbackAge: Int?
+    var edadSegundos: Int? { measuredAt.map { max(0, Int(-$0.timeIntervalSinceNow)) } ?? fallbackAge }
     let proyeccion: Proyeccion?
     let presupuesto: Presupuesto?
     /// La barra que reparte el presupuesto, como la nombra el menú («Semanal (Fable)»).
@@ -400,24 +380,6 @@ struct PerfilVista {
     /// Por qué, en palabras. Prosa para mostrar, no para parsear.
     let porque: [String]
 }
-
-/// Quién frena primero en toda la máquina, ya resuelto por qm.
-///
-/// Antes esto se decidía acá adentro, recorriendo los perfiles y quedándose con
-/// el `frena` de porcentaje más alto. Era la misma elección escrita seis veces
-/// —una por pantalla— y las seis coincidían sólo por casualidad: el día que el
-/// criterio cambió (una cuenta dormida en 100 % ya no encabeza), cinco se
-/// quedaron con el criterio viejo. CONTRIBUTING.md: una regla que un renderer
-/// reimplementa es un bug del CLI.
-struct Lider {
-    let perfil: String
-    let ventana: Ventana
-    /// true si NO quedaba ninguna despierta: el encabezado es lo único que hay.
-    let dormida: Bool
-}
-
-// Las reglas del núcleo no se reimplementan acá: `qm` manda `mostrar`, `frena`,
-// `sesion` y `semanal` ya resueltas. Este archivo dibuja y nada más.
 
 let fechaISO: ISO8601DateFormatter = {
     let f = ISO8601DateFormatter()
@@ -432,7 +394,7 @@ func fecha(_ s: Any?) -> Date? {
 
 // ── leer a qm ────────────────────────────────────────────────────────────
 enum Lectura {
-    case ok([PerfilVista], Lider?)
+    case ok([PerfilVista])
     /// Silencio es el bug: si no hay número, hay una frase.
     case falla(String)
 }
@@ -441,12 +403,12 @@ func leer() -> Lectura {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: rutaQm())
     // --breve no toca las transcripciones: ~150 ms en vez de un segundo.
-    p.arguments = ["--json", "--breve"]
+    p.arguments = ["--json", "--breve", "--idioma=en"]
     let salida = Pipe(), errores = Pipe()
     p.standardOutput = salida
     p.standardError = errores
     do { try p.run() } catch {
-        return .falla("no pude correr qm: \(error.localizedDescription)")
+        return .falla("Could not run qm: \(error.localizedDescription)")
     }
     let datos = salida.fileHandleForReading.readDataToEndOfFile()
     let feo = String(data: errores.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
@@ -454,34 +416,35 @@ func leer() -> Lectura {
 
     // 3 es «alguna barra pasó el umbral», no un error.
     if p.terminationStatus != 0 && p.terminationStatus != 3 && datos.isEmpty {
-        let primera = feo.split(separator: "\n").first.map(String.init) ?? "sin detalle"
-        return .falla("qm salió \(p.terminationStatus): \(primera)")
+        let primera = feo.split(separator: "\n").first.map(String.init) ?? "No details"
+        return .falla("qm exited \(p.terminationStatus): \(primera)")
     }
     guard let raiz = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any],
           let crudos = raiz["perfiles"] as? [[String: Any]] else {
-        return .falla("qm no devolvió JSON")
+        return .falla("qm returned invalid JSON")
     }
 
     let perfiles: [PerfilVista] = crudos.map { p in
         let cuota = p["cuota"] as? [String: Any] ?? [:]
         let hayNumero = (cuota["estado"] as? String) == "ok"
-        func aVentana(_ v: [String: Any]) -> Ventana {
-            Ventana(clave: v["clave"] as? String ?? "?",
+        func aVentana(_ v: [String: Any]) -> Ventana? {
+            guard let pct = v["porcentaje"] as? Int else { return nil }
+            return Ventana(clave: v["clave"] as? String ?? "?",
                     alcance: v["alcance"] as? String,
-                    porcentaje: v["porcentaje"] as? Int ?? 0,
+                    porcentaje: pct,
                     severidad: v["severidad"] as? String ?? "normal",
                     activa: v["activa"] as? Bool ?? false,
                     reinicia: fecha(v["reinicia"]),
                     grupo: v["grupo"] as? String,
                     preocupa: v["preocupa"] as? Bool ?? false,
-                    medidoEn: fecha(v["medidoEn"]))
+                    medidoEn: fecha(v["medidoEn"]), vencida: v["vencida"] as? Bool ?? false)
         }
-        let mostrar = (cuota["mostrar"] as? [[String: Any]] ?? []).map(aVentana)
+        let mostrar = (cuota["mostrar"] as? [[String: Any]] ?? []).compactMap(aVentana)
         let historia: [(t: Double, pct: Int)] = (cuota["historia"] as? [[String: Any]] ?? []).compactMap {
             guard let t = $0["t"] as? Double, let p = $0["porcentaje"] as? Int else { return nil }
             return (t, p)
         }
-        let una = { (k: String) -> Ventana? in (cuota[k] as? [String: Any]).map(aVentana) }
+        let una = { (k: String) -> Ventana? in (cuota[k] as? [String: Any]).flatMap(aVentana) }
         var proy: Proyeccion? = nil
         if let pr = p["proyeccion"] as? [String: Any], (pr["estado"] as? String) == "sube",
            let techo = fecha(pr["techo"]) {
@@ -527,12 +490,14 @@ func leer() -> Lectura {
             cuenta: p["cuenta"] as? String,
             // planNombre es el que se dibuja; `plan` queda para un qm anterior.
             plan: (p["planNombre"] as? String) ?? (p["plan"] as? String),
+            providerID: p["plan"] as? String,
+            windows: (cuota["ventanas"] as? [[String: Any]])?.compactMap(aVentana) ?? mostrar,
             credencial: p["credencial"] as? String ?? "?",
             hayNumero: hayNumero,
             frase: cuota["frase"] as? String,
             mostrar: mostrar, historia: historia,
             frena: una("frena"), sesion: una("sesion"), semanal: una("semanal"),
-            edadSegundos: cuota["edadSegundos"] as? Int,
+            measuredAt: fecha(cuota["medidoEn"]), fallbackAge: cuota["edadSegundos"] as? Int,
             proyeccion: proy,
             presupuesto: pre,
             barraPresupuesto: barraPre,
@@ -541,23 +506,7 @@ func leer() -> Lectura {
             porque: ((p["relevancia"] as? [String: Any])?["porque"] as? [String]) ?? [])
     }
 
-    var lider: Lider? = nil
-    if let l = raiz["frenaPrimero"] as? [String: Any],
-       let nombre = l["perfil"] as? String,
-       let v = l["ventana"] as? [String: Any] {
-        lider = Lider(perfil: nombre,
-                      ventana: Ventana(clave: v["clave"] as? String ?? "?",
-                                       alcance: v["alcance"] as? String,
-                                       porcentaje: v["porcentaje"] as? Int ?? 0,
-                                       severidad: v["severidad"] as? String ?? "normal",
-                                       activa: v["activa"] as? Bool ?? false,
-                                       reinicia: fecha(v["reinicia"]),
-                                       grupo: v["grupo"] as? String,
-                                       preocupa: v["preocupa"] as? Bool ?? false,
-                                       medidoEn: fecha(v["medidoEn"])),
-                      dormida: (l["dormida"] as? Bool) ?? false)
-    }
-    return .ok(perfiles, lider)
+    return .ok(perfiles)
 }
 
 // ── avisos ───────────────────────────────────────────────────────────────
@@ -652,9 +601,9 @@ func rellenar(_ r: NSRect, _ c: NSColor) {
 func etiquetaDe(_ v: Ventana) -> String {
     let base: String
     if v.grupo == "session" || v.clave == "session" || v.clave == "five_hour" {
-        base = "Sesión"
+        base = "Session"
     } else if v.grupo == "weekly" || v.clave.hasPrefix("weekly") || v.clave == "seven_day" {
-        base = "Semanal"
+        base = "Weekly"
     } else {
         return v.nombre
     }
@@ -662,7 +611,7 @@ func etiquetaDe(_ v: Ventana) -> String {
     return base
 }
 
-let DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"]
+let DIAS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
 /// El reinicio en hora de acá: «22:30» si es hoy, «jue 22:30» si no.
 /// «reinicia en 3d1h» contesta cuánto falta; la hora contesta CUÁNDO, que es lo
@@ -685,7 +634,7 @@ func cuandoLocal(_ d: Date?, ahora: Date = Date()) -> String? {
 /// Pasada la hora de vieja, lo dice. Es `edad_de_barra` de bin/qm-indicator.
 func edadDeBarra(_ v: Ventana) -> String? {
     guard v.medidoEn != nil, let e = v.edad(nil) else { return nil }
-    return "leída hace \(duracion(e))" + (e >= VIEJO_SEGUNDOS ? " · vieja" : "")
+    return "Read \(duracion(e)) ago" + (e >= VIEJO_SEGUNDOS ? " · stale" : "")
 }
 
 /// Cada cuánto se lee la cuota de verdad: la mediana de los huecos entre
@@ -816,93 +765,138 @@ func glifoDormida(_ color: NSColor, _ x: CGFloat, _ y: CGFloat, _ lado: CGFloat)
 /// contesta el héroe del tablero —qué me frena primero, en toda la máquina— y
 /// va en una tarjeta teñida con el color del estado: es lo primero que se mira,
 /// y el color dice si hace falta seguir leyendo antes de leer nada.
-final class VistaResumen: NSView {
-    private let cuenta: String
-    private let barra: String
-    private let pct: Int
-    private let nivel: Nivel
-    private let reinicia: Date?
-    private let medidoEn: Date?
-    static let ALTO: CGFloat = 86
-
+/// Custom menu rows use AppKit text fields, so VoiceOver, system appearance and
+/// text sizing work the same way as native menu commands.
+final class QuotaMenuRow: NSView {
     override var isFlipped: Bool { true }
+    var openDetails: (() -> Void)?
 
-    init?(_ lider: Lider?, _ perfiles: [PerfilVista]) {
-        guard let l = lider else { return nil }
-        let p = perfiles.first(where: { $0.nombre == l.perfil })
-        let v = l.ventana
-        cuenta = corto(p?.nombre ?? l.perfil)
-        barra = etiquetaDe(v)
-        pct = v.porcentaje
-        nivel = nivelDe(v.porcentaje, preocupa: v.preocupa || (p?.proyeccion?.chocas ?? false))
-        reinicia = v.reinicia
-        medidoEn = v.medidoEn
-        super.init(frame: NSRect(x: 0, y: 0, width: ANCHO_MENU, height: VistaResumen.ALTO))
+    func text(_ string: String, at x: CGFloat, _ y: CGFloat, width: CGFloat, font: NSFont,
+              secondary: Bool = false, trailing: Bool = false) {
+        let label = NSTextField(labelWithString: string)
+        label.font = font
+        label.textColor = secondary ? .secondaryLabelColor : .labelColor
+        label.alignment = trailing ? .right : .left
+        label.lineBreakMode = .byTruncatingTail
+        label.frame = NSRect(x: x, y: y, width: width, height: ceil(font.ascender - font.descender) + 3)
+        addSubview(label)
     }
 
-    required init?(coder: NSCoder) { nil }
+    func mark(_ icon: NSImage?, at x: CGFloat, _ y: CGFloat, size: CGFloat) {
+        guard let icon else { return }
+        let view = NSImageView(frame: NSRect(x: x, y: y, width: size, height: size))
+        view.image = icon
+        view.setAccessibilityElement(false)
+        addSubview(view)
+    }
 
-    override func draw(_ dirtyRect: NSRect) {
-        let caja = NSRect(x: 10, y: 8, width: bounds.width - 20, height: bounds.height - 14)
-        let tarjeta = NSBezierPath(roundedRect: caja.insetBy(dx: 0.5, dy: 0.5), xRadius: 10, yRadius: 10)
-        let oscuro = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        nivel.color.withAlphaComponent(oscuro ? 0.13 : 0.08).setFill()
-        tarjeta.fill()
-        nivel.color.withAlphaComponent(0.30).setStroke()
-        tarjeta.lineWidth = 1
-        tarjeta.stroke()
+    func divider(at y: CGFloat) {
+        let line = NSBox(frame: NSRect(x: 12, y: y, width: bounds.width - 24, height: 1))
+        line.boxType = .separator
+        addSubview(line)
+    }
 
-        let lado: CGFloat = 46
-        let izq = caja.minX + 12
-        dibujarAnillo(NSPoint(x: izq + lado / 2, y: caja.midY), lado / 2 - 3, 5.5,
-                      CGFloat(min(100, max(0, pct))) / 100, nivel.color, nivel.color.withAlphaComponent(0.22))
-
-        let x = izq + lado + 13
-        let der = caja.maxX - 12
-        escribir("LO PRIMERO QUE TE FRENA", x, caja.minY + 9, letra(9, .semibold), .tertiaryLabelColor,
-                 ancho: der - x, kern: 0.6)
-        let cifra = "\(pct)%"
-        let fCifra = cifras(22, .bold)
-        let wCifra = medida(cifra, fCifra).width
-        let yCifra = caja.minY + 20
-        escribir(cifra, x, yCifra, fCifra, .labelColor)
-        // El nombre va a la derecha de la cifra, sobre su misma línea de base.
-        let fNombre = letra(12.5, .medium)
-        escribir("\(cuenta) · \(barra)", x + wCifra + 7, yCifra + fCifra.ascender - fNombre.ascender,
-                 fNombre, .secondaryLabelColor, ancho: der - (x + wCifra + 7))
-
-        // Cuando ya te frenó, lo que importa no es cuándo «reinicia»: es cuándo
-        // volvés a poder trabajar. Misma fecha, otra pregunta.
-        var texto: String
-        var urgente = false
-        if let r = reinicia {
-            let falta = Int(r.timeIntervalSinceNow)
-            if pct >= 95 {
-                texto = "libre en \(duracion(falta))"
-                urgente = true
-            } else {
-                texto = falta < 0 ? "reinicio vencido" : "reinicia en \(duracion(falta))"
-            }
-            if falta >= 0, let hora = cuandoLocal(r) { texto += " · \(hora)" }
-        } else {
-            texto = "sin reinicio informado"
-        }
-        // La edad propia de la barra que encabeza: suele ser de una lectura más
-        // vieja que su cuenta, porque lo que frena puede ser una barra que sólo
-        // trae el endpoint.
-        if let m = medidoEn { texto += " · leída hace \(duracion(max(0, Int(-m.timeIntervalSinceNow))))" }
-        escribir(texto, x, caja.maxY - 23, letra(11, urgente ? .medium : .regular),
-                 urgente ? nivel.color : .secondaryLabelColor, ancho: der - x)
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        openDetails != nil && bounds.contains(point) ? self : super.hitTest(point)
+    }
+    override func mouseUp(with event: NSEvent) { openDetails?() }
+    override func accessibilityPerformPress() -> Bool {
+        guard let openDetails else { return false }
+        openDetails()
+        return true
     }
 }
 
-/// Una cuenta con número.
-///
-/// Arriba quién es: el nombre con su plan, el mail, y de cuándo es el número.
-/// Después un renglón por barra —el nombre, cuánto falta para el reinicio y el
-/// porcentaje, con el medidor abajo—, y pegada a la barra que frena, su curva,
-/// que sigue punteada hasta el reinicio. Al pie, separado por una línea, lo que
-/// se deduce de todo eso: hacia dónde vas y cuánto te toca hoy.
+struct QuotaColumns {
+    let windows: [Ventana]
+    let width: CGFloat
+    let accountWidth: CGFloat = 111
+    let valueWidth: CGFloat = 76
+    var stacked: Bool { windows.count > 3 }
+
+    init(_ profiles: [PerfilVista]) {
+        var seen = Set<[String]>()
+        var columns: [Ventana] = []
+        for profile in profiles where profile.hayNumero {
+            for w in profile.windows where seen.insert(w.columnID).inserted { columns.append(w) }
+        }
+        windows = columns.sorted {
+            if $0.order != $1.order { return $0.order < $1.order }
+            return $0.columnTitle.localizedStandardCompare($1.columnTitle) == .orderedAscending
+        }
+        width = max(315, 24 + accountWidth + CGFloat(min(3, windows.count)) * valueWidth)
+    }
+
+    func header() -> QuotaMenuRow {
+        let row = QuotaMenuRow(frame: NSRect(x: 0, y: 0, width: width, height: stacked || windows.isEmpty ? 57 : 75))
+        row.mark(ProviderAtlas.shared?.image("quartermaster", size: 18), at: 12, 6, size: 18)
+        row.text("quartermaster", at: 35, 6, width: 160, font: letra(14, .semibold))
+        row.divider(at: 31)
+        row.text("Quota remaining", at: 12, 39, width: 130, font: letra(10), secondary: true)
+        let zone = TimeZone.current
+        let name = zone.identifier.contains("Argentina") || zone.identifier == "America/Buenos_Aires" ? "ART" : (zone.abbreviation() ?? zone.identifier)
+        row.text("Resets in \(name)", at: 142, 39, width: width - 154, font: cifras(9), secondary: true, trailing: true)
+        if !stacked && !windows.isEmpty {
+            row.text("Profile", at: 12, 56, width: accountWidth, font: cifras(10), secondary: true)
+            for (i, w) in windows.enumerated() {
+                row.text(w.columnTitle, at: 12 + accountWidth + CGFloat(i) * valueWidth, 56, width: valueWidth,
+                         font: cifras(10), secondary: true, trailing: true)
+            }
+        }
+        return row
+    }
+
+    func row(_ p: PerfilVista, now: Date) -> QuotaMenuRow {
+        let perLine = min(3, max(1, windows.count))
+        let groups = (windows.count + perLine - 1) / perLine
+        let stale = p.windows.contains { $0.current(at: now) && ($0.edad(p.edadSegundos) ?? 0) >= VIEJO_SEGUNDOS }
+        let block: CGFloat = (stale ? 49 : 36) + (stacked ? 14 : 0)
+        let top: CGFloat = stacked ? 24 : 0
+        let row = QuotaMenuRow(frame: NSRect(x: 0, y: 0, width: width, height: top + CGFloat(max(1, groups)) * block + 3))
+        row.divider(at: 0)
+        let id = ProviderAtlas.shared?.provider(p)
+        let icon = ProviderAtlas.shared?.image(id, size: 16)
+        row.mark(icon, at: 12, stacked ? 5 : 10, size: 16)
+        let start: CGFloat = icon == nil ? 12 : 34
+        row.text(p.displayName, at: start, stacked ? 5 : 10, width: (stacked ? width : accountWidth + 12) - start,
+                 font: letra(12, .medium))
+        var spoken = [p.displayName]
+        let colWidth = stacked ? (width - 24) / CGFloat(perLine) : valueWidth
+        for (i, column) in windows.enumerated() {
+            let x = 12 + (stacked ? 0 : accountWidth) + CGFloat(i % perLine) * colWidth
+            var y = top + CGFloat(i / perLine) * block + 3
+            if stacked {
+                row.text(column.columnTitle, at: x, y, width: colWidth, font: cifras(9), secondary: true, trailing: true)
+                y += 14
+            }
+            let w = p.windows.first { $0.columnID == column.columnID }
+            guard let w, w.current(at: now) else {
+                row.text("—", at: x, y, width: colWidth, font: cifras(12), secondary: true, trailing: true)
+                let why = w == nil ? "No window" : "Expired"
+                if w != nil { row.text(why, at: x, y + 16, width: colWidth, font: cifras(9), secondary: true, trailing: true) }
+                spoken.append("\(column.columnTitle), \(why)")
+                continue
+            }
+            let remaining = "\(max(0, min(100, 100 - w.porcentaje)))%"
+            let reset = cuandoLocal(w.reinicia, ahora: now) ?? "Time unknown"
+            row.text(remaining, at: x, y, width: colWidth, font: cifras(13, .medium), trailing: true)
+            row.text(reset, at: x, y + 16, width: colWidth, font: cifras(9), secondary: true, trailing: true)
+            spoken.append("\(column.columnTitle), \(remaining) remaining, resets \(reset)")
+            if let age = w.edad(p.edadSegundos), age >= VIEJO_SEGUNDOS {
+                let ageText = "\(duracion(age)) ago"
+                row.text(ageText, at: x, y + 29, width: colWidth, font: cifras(9), secondary: true, trailing: true)
+                spoken.append(ageText)
+            }
+        }
+        let description = spoken.joined(separator: ", ")
+        row.setAccessibilityElement(true)
+        row.setAccessibilityRole(.button)
+        row.setAccessibilityLabel(description)
+        row.toolTip = description
+        return row
+    }
+}
+
 final class VistaCuenta: NSView {
     private struct Fila {
         let etiqueta: String
@@ -959,13 +953,13 @@ final class VistaCuenta: NSView {
     override var isFlipped: Bool { true }
 
     init(_ p: PerfilVista, icono: NSImage?) {
-        self.titulo = corto(p.nombre)
+        self.titulo = p.displayName
         self.icono = icono
         self.cuenta = p.cuenta
         self.plan = p.plan
         self.historia = p.historia
         // Silencio es el bug: si no hay número, hay una frase.
-        self.frase = p.hayNumero ? nil : (p.frase ?? "sin cuota")
+        self.frase = p.hayNumero && p.mostrar.contains { $0.current(at: Date()) } ? nil : (p.frase ?? "No current quota reading")
 
         let frena = p.frena
         let chocas = p.proyeccion?.chocas ?? false
@@ -975,15 +969,15 @@ final class VistaCuenta: NSView {
             guard let f = frena else { return false }
             return v.clave == f.clave && v.alcance == f.alcance
         }
-        self.filas = p.hayNumero ? p.mostrar.map { v in
+        self.filas = p.hayNumero ? p.mostrar.filter { $0.current(at: Date()) }.map { v in
             let falta = v.reinicia.map { Int($0.timeIntervalSinceNow) }
             let edad = edadDeBarra(v)
             return Fila(etiqueta: etiquetaDe(v), pct: v.porcentaje,
                         nivel: nivelDe(v.porcentaje, preocupa: v.preocupa || (chocas && esLaQueFrena(v))),
                         frena: esLaQueFrena(v),
-                        reinicio: falta.map { $0 < 0 ? "vencido" : duracion($0) },
+                        reinicio: falta.map { $0 < 0 ? "Expired" : duracion($0) },
                         edad: edad,
-                        vieja: edad?.hasSuffix("· vieja") ?? false)
+                        vieja: edad?.hasSuffix("· stale") ?? false)
         } : []
 
         // Un techo en el pasado ya no proyecta nada: se leía «100 % en 0s».
@@ -993,8 +987,8 @@ final class VistaCuenta: NSView {
         if let pr = p.proyeccion {
             let falta = Int(pr.techo.timeIntervalSinceNow)
             if falta > 0 {
-                ritmoTxt = String(format: "%.1f pts/h · 100 %% en %@%@", pr.ritmo, duracion(falta),
-                                  pr.chocas ? " — antes del reinicio" : "")
+                ritmoTxt = String(format: "%.1f pts/h · 100 %% in %@%@", pr.ritmo, duracion(falta),
+                                  pr.chocas ? " · before reset" : "")
             }
         }
         self.ritmo = ritmoTxt
@@ -1006,12 +1000,12 @@ final class VistaCuenta: NSView {
         let edad = p.hayNumero ? p.edadSegundos : nil
         let esVieja = (edad ?? 0) >= VIEJO_SEGUNDOS
         self.vieja = esVieja
-        self.leida = edad.map { "leída hace \(duracion($0))" + (esVieja ? " · vieja" : "") }
-        self.cada = p.hayNumero ? cadaCuanto(p.historia).map { "cada ~\(duracion($0))" } : nil
+        self.leida = edad.map { "Read \(duracion($0)) ago" + (esVieja ? " · stale" : "") }
+        self.cada = p.hayNumero ? cadaCuanto(p.historia).map { "every ~\(duracion($0))" } : nil
 
         // Por qué esta cuenta quedó al fondo. Lo decidió qm y lo escribió en
         // palabras; acá sólo se dibuja.
-        self.dormida = p.dormida ? "dormida: " + p.porque.joined(separator: " · ") : nil
+        self.dormida = p.dormida ? "Inactive · " + p.porque.joined(separator: " · ") : nil
         self.hoy = p.presupuesto?.pctDiario
         if case .reparte? = p.presupuesto, p.hayNumero {
             self.barraPresupuesto = p.barraPresupuesto
@@ -1038,20 +1032,20 @@ final class VistaCuenta: NSView {
                 // `porDiaHoy` y `restante` vienen de qm: el presupuesto fijado al
                 // arrancar la medición y la resta ya hecha. `porDia - g` contaba
                 // dos veces lo gastado hoy; queda sólo para un qm anterior.
-                let dia = String(format: "podés gastar %.1f %%/día", porDiaHoy)
+                let dia = String(format: "you can spend %.1f %%/day", porDiaHoy)
                 if let g = gastado, cubreElDia {
-                    self.presupuesto = [dia, String(format: "gastaste %.1f %% hoy · te queda %.1f %%",
+                    self.presupuesto = [dia, String(format: "spent %.1f %% today · %.1f %% left",
                                                     g, restante ?? max(0, porDiaHoy - g))]
                 } else if let g = gastado, let d = desde {
                     let hhmm = DateFormatter()
                     hhmm.dateFormat = "HH:mm"
-                    self.presupuesto = [dia, String(format: "gastaste %.1f %% desde las %@ · te queda %.1f %%",
+                    self.presupuesto = [dia, String(format: "spent %.1f %% since %@ · %.1f %% left",
                                                     g, hhmm.string(from: d), restante ?? max(0, porDiaHoy - g))]
                 } else {
-                    self.presupuesto = [dia, String(format: "de acá a medianoche te toca %.1f %%", quedaHoy)]
+                    self.presupuesto = [dia, String(format: "%.1f %% is yours until midnight", quedaHoy)]
                 }
             case .no(let motivo):
-                self.presupuesto = ["presupuesto: \(motivo)"]
+                self.presupuesto = ["Budget · \(motivo)"]
             }
         } else {
             self.presupuesto = []
@@ -1101,8 +1095,8 @@ final class VistaCuenta: NSView {
         guard let a = ps.min(), let b = ps.max(), a == b,
               let t0 = historia.map(\.t).min(), let t1 = historia.map(\.t).max() else { return nil }
         let horas = (t1 - t0) / 3_600_000
-        return horas < 1 ? "sin cambios en la última hora"
-            : String(format: "sin cambios en las últimas %.1f h", horas)
+        return horas < 1 ? "No change in the last hour"
+            : String(format: "No change in the last %.1f h", horas)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -1320,12 +1314,12 @@ final class VistaCuenta: NSView {
         let desde = ps[0], hasta = ps[ps.count - 1]
         let rotulo = desde.rounded() != hasta.rounded()
             ? String(format: "%.0f → %.0f %%", desde, hasta)
-            : String(format: "%.0f %%, sin cambios", hasta)
+            : String(format: "%.0f %%, unchanged", hasta)
         let yEje = y0 + h + 2
         let fEje = cifras(9.5)
         guard let f = fut else {
             escribir(rotulo, x0, yEje, fEje, .tertiaryLabelColor)
-            escribir(horas >= 1 ? String(format: "últimas %.1f h", horas) : "última hora",
+            escribir(horas >= 1 ? String(format: "Last %.1f h", horas) : "Last hour",
                      0, yEje, fEje, .tertiaryLabelColor, derecha: x0 + w)
             return
         }
@@ -1338,13 +1332,13 @@ final class VistaCuenta: NSView {
         let der: String
         let colorDer: NSColor
         if f.techo != nil {
-            der = f.reinicioTxt.map { "reinicio \($0)" } ?? "reinicio"
+            der = f.reinicioTxt.map { "Reset \($0)" } ?? "Reset"
             colorDer = .tertiaryLabelColor
         } else if f.pFin >= 100 {
             der = f.techoTxt.map { "100 % \($0)" } ?? "100 %"
             colorDer = critico
         } else {
-            der = String(format: "~%.0f %% al reinicio", f.pFin) + (f.reinicioTxt.map { " · \($0)" } ?? "")
+            der = String(format: "~%.0f %% at reset", f.pFin) + (f.reinicioTxt.map { " · \($0)" } ?? "")
             colorDer = .tertiaryLabelColor
         }
         escribir(der, 0, yEje, fEje, colorDer, derecha: x0 + w)
@@ -1394,7 +1388,7 @@ final class VistaCuenta: NSView {
             tope.line(to: NSPoint(x: xf, y: yt))
             critico.setStroke()
             tope.stroke()
-            let texto = "sin cuota \(duracion(Int((f.fin - techo) / 1000)))"
+            let texto = "At limit for \(duracion(Int((f.fin - techo) / 1000)))"
             let fT = letra(9.5, .medium)
             let tam = medida(texto, fT)
             if x0 + w - xt >= tam.width + 10 {
@@ -1438,57 +1432,10 @@ final class VistaCuenta: NSView {
 /// Las cuentas que todavía no tienen número de cuota, juntas: cada una ocupaba
 /// una tarjeta entera para decir la misma frase. Juntas además se leen mejor:
 /// no son tres misterios distintos, es un hecho con varios nombres.
-final class VistaSinCuota: NSView {
-    private var grupos: [(frase: String, nombres: [String])] = []
-
-    override var isFlipped: Bool { true }
-
-    init(_ cuentas: [(nombre: String, frase: String)]) {
-        super.init(frame: NSRect(x: 0, y: 0, width: ANCHO_MENU, height: 10))
-        // Agrupadas por frase y en el orden en que aparecieron: dos cuentas
-        // pueden estar calladas por motivos distintos, y ahí la frase importa.
-        for c in cuentas {
-            if let i = grupos.firstIndex(where: { $0.frase == c.frase }) {
-                grupos[i].nombres.append(c.nombre)
-            } else {
-                grupos.append((frase: c.frase, nombres: [c.nombre]))
-            }
-        }
-        setFrameSize(NSSize(width: ANCHO_MENU, height: recorrer(dibujar: false)))
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    override func draw(_ dirtyRect: NSRect) {
-        _ = recorrer(dibujar: true)
-    }
-
-    private func recorrer(dibujar: Bool) -> CGFloat {
-        let ix = MARGEN_MENU, ancho = ANCHO_MENU - 2 * MARGEN_MENU
-        var y: CGFloat = 11
-        if dibujar {
-            escribir("SIN NÚMERO DE CUOTA", ix, y, letra(9, .semibold), .tertiaryLabelColor, kern: 0.6)
-        }
-        y += 18
-        for g in grupos {
-            if dibujar {
-                escribir(g.nombres.joined(separator: " · "), ix, y, letra(12, .medium), .secondaryLabelColor,
-                         ancho: ancho)
-            }
-            y += 17
-            let a = conCodigo(g.frase, letra(10.5), .tertiaryLabelColor)
-            let alto = altoDe(a, ancho: ancho)
-            if dibujar {
-                a.draw(with: NSRect(x: ix, y: y, width: ancho, height: alto), options: [.usesLineFragmentOrigin])
-            }
-            y += alto + 9
-        }
-        return y + 2
-    }
-}
-
 // ── la barra ─────────────────────────────────────────────────────────────
-final class Barra: NSObject, NSApplicationDelegate {
+final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var menuProfiles: [PerfilVista]?
+    private let captureOnly = CommandLine.arguments.contains("--captura")
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var vigias: [DispatchSourceFileSystemObject] = []
     var vigilando: Set<String> = []
@@ -1566,7 +1513,7 @@ final class Barra: NSObject, NSApplicationDelegate {
         // Con autosaveName el sistema recuerda dónde lo dejó el usuario: en una
         // barra llena, cmd-arrastrar el item a un hueco es LA salida, y sin
         // esto se perdería en cada arranque.
-        item.autosaveName = "quartermaster"
+        if !captureOnly { item.autosaveName = "quartermaster" }
         // El renglón que separa una corrida de otra en el log: sin esto no se
         // sabe si dos líneas son del mismo proceso ni desde cuándo corre.
         registrar("arranca · qm=\(rutaQm()) · pid \(ProcessInfo.processInfo.processIdentifier)")
@@ -1574,8 +1521,9 @@ final class Barra: NSObject, NSApplicationDelegate {
         item.menu = NSMenu()
         actividad = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleSystemSleepDisabled],
-            reason: "mirar la cuota a tiempo")
+            reason: "Check quota on time")
         refrescar()
+        if captureOnly { return }
         armarVigia()
         calentarCodex()
     }
@@ -1734,7 +1682,7 @@ final class Barra: NSObject, NSApplicationDelegate {
                     fallo = "calentado (\(p.arguments?.joined(separator: " ") ?? "")) falló: salió \(p.terminationStatus)"
                 }
             } catch {
-                fallo = "calentado falló: no pude correr qm: \(error.localizedDescription)"
+                fallo = "calentado falló: Could not run qm: \(error.localizedDescription)"
             }
             DispatchQueue.main.async {
                 if let fallo {
@@ -1818,69 +1766,37 @@ final class Barra: NSObject, NSApplicationDelegate {
             // y se recuperó sola no dejaba rastro de haber pasado.
             if porque != ultimaFalla { registrar("lectura de qm falló: \(porque)") }
             ultimaFalla = porque
+            menuProfiles = nil
             item.button?.attributedTitle = comoRenglones("qm ✕")
             item.button?.image = icono("exclamationmark.triangle.fill")
             agregar(menu, porque, activo: false)
 
-        case .ok(let perfiles, let lider):
+        case .ok(let perfiles):
             if ultimaFalla != nil { registrar("lectura de qm volvió a andar") }
             ultimaFalla = nil
-            vigilar(perfiles)
+            if !captureOnly { vigilar(perfiles) }
             // Por cuenta: la sesión (la ventana corta) y la barra que frena
             // antes. Son dos preguntas distintas —«¿puedo seguir ahora?» y
             // «¿llego al viernes?»— y el título tiene que contestar las dos.
             var piezas: [Trozo] = []
-            var iCuenta = 0
-            var peorPct = 0
-
-            if let resumen = VistaResumen(lider, perfiles) {
-                let fila = NSMenuItem()
-                fila.view = resumen
-                menu.addItem(fila)
-                menu.addItem(.separator())
-            }
-
-            // Las cuentas sin número van juntas al final, en una sola vista: cada
-            // una ocupaba una tarjeta entera para decir la misma frase.
-            var calladas: [(nombre: String, frase: String)] = []
+            let now = Date()
+            menuProfiles = perfiles
+            fillOverview(menu, profiles: perfiles, now: now)
             for p in perfiles {
-                let visibles = p.mostrar
-
-                // El menú lo dibuja VistaCuenta: acá sólo se junta lo que va
-                // arriba, en el item.
-                if p.hayNumero {
-                    let fila = NSMenuItem()
-                    fila.view = VistaCuenta(p, icono: glifoProducto(p.producto, colorCuenta(iCuenta), 13))
-                    iCuenta += 1
-                    menu.addItem(fila)
-                    menu.addItem(.separator())
-                } else {
-                    calladas.append((nombre: corto(p.nombre), frase: p.frase ?? "sin cuota"))
-                }
-
-                if p.hayNumero, let cual = p.frena {
+                let visibles = p.mostrar.filter { $0.current(at: now) }
+                if p.hayNumero, p.frena != nil {
                     // La edad de lo que se DIBUJA —la sesión y la semanal—, no la
                     // de la cuenta: con la statusline encima, la cuenta puede ser
                     // de recién y una de las dos venir de una lectura de ayer.
                     let viejo = [p.sesion, p.semanal].compactMap { $0?.edad(p.edadSegundos) }
                         .max().map { $0 >= VIEJO_SEGUNDOS } ?? ((p.edadSegundos ?? 0) >= VIEJO_SEGUNDOS)
-                    // El `!` no es sólo severidad: también avisa que a este
-                    // ritmo tocás el techo ANTES del reinicio.
-                    let chocas = p.proyeccion?.chocas ?? false
-                    // Una cuenta dormida no alarma: el «!» avisa de algo que te
-                    // va a frenar, y una cuenta que nadie usa no frena nada.
-                    let esLaProyectada = { (v: Ventana) in !p.dormida && chocas && v.clave == cual.clave }
-
                     let ses = p.sesion
                     let sem = p.semanal
 
                     piezas.append(Trozo(
-                        nombre: corto(p.nombre), producto: p.producto, indice: piezas.count,
-                        sesion: ses?.porcentaje,
-                        sesionAlerta: ses.map { !p.dormida && ($0.preocupa || esLaProyectada($0)) } ?? false,
-                        semanal: sem?.porcentaje,
-                        semanalAlerta: sem.map { !p.dormida && ($0.preocupa || esLaProyectada($0)) } ?? false,
-                        diario: p.presupuesto?.pctDiario,
+                        nombre: corto(p.nombre), producto: p.producto,
+                        sesion: ses?.vencida == true ? nil : ses?.porcentaje,
+                        semanal: sem?.vencida == true ? nil : sem?.porcentaje,
                         viejo: viejo,
                         perfil: p.nombre,
                         reiniciaSesion: ses?.reinicia,
@@ -1889,19 +1805,11 @@ final class Barra: NSObject, NSApplicationDelegate {
                     // El color del ícono sigue a lo que te frena DE VERDAD: una
                     // cuenta dormida en 100 % dejaba la barra de menú en rojo
                     // permanente por una cuenta que nadie usa.
-                    if !p.dormida { peorPct = max(peorPct, cual.porcentaje) }
-                    if !p.dormida {
+                    if !p.dormida && !captureOnly {
                         revisarAvisos(p, visibles)
                         revisarLiberadas(p, visibles)
                     }
                 }
-            }
-
-            if !calladas.isEmpty {
-                let fila = NSMenuItem()
-                fila.view = VistaSinCuota(calladas)
-                menu.addItem(fila)
-                menu.addItem(.separator())
             }
 
             ultimas = piezas
@@ -1909,14 +1817,11 @@ final class Barra: NSObject, NSApplicationDelegate {
                 guard let pr = p.proyeccion, pr.chocas else { return nil }
                 return pr.techo.timeIntervalSinceNow / 60
             }.min()
-            item.button?.imagePosition = piezas.isEmpty ? .noImage : .imageOnly
+            item.button?.imagePosition = .imageOnly
             item.button?.attributedTitle = NSAttributedString(string: "")
-            // El número de la sesión es lo que se viene a mirar, así que es lo
-            // ÚLTIMO que se cae. Antes la escalera lo tiraba primero y el item
-            // quedaba mudo justo en la parte que importa; la identidad se
-            // recupera del orden y del menú, el número no se recupera de nada.
-            probarCaras(piezas.isEmpty ? []
-                        : [(true, true), (false, true), (true, false)], piezas)
+            let displayed = piezas.filter { piece in perfiles.contains { $0.inOverview && $0.nombre == piece.perfil && $0.producto == piece.producto } }
+            item.button?.image = medidores(displayed)
+            if !captureOnly { DispatchQueue.main.async { self.revisarSiSeVe() } }
         }
 
         if let i = CommandLine.arguments.firstIndex(of: "--captura"),
@@ -1928,17 +1833,68 @@ final class Barra: NSObject, NSApplicationDelegate {
             }
         }
 
-        menu.addItem(.separator())
-        agregar(menu, "Abrir el tablero…", accion: #selector(abrirTablero))
-        agregar(menu, "Refrescar ahora", accion: #selector(refrescar))
-        agregar(menu, "Salir", accion: #selector(salir))
+        addActions(menu)
+        menu.delegate = self
         item.menu = menu
 
         // Recién acá se sabe cómo viene la mano, así que recién acá se puede
         // decidir cada cuánto volver a mirar. Programarlo en el arranque —con
         // `ultimas` todavía vacío— dejaba la cadencia clavada en 5 minutos, que
         // fue exactamente el bug: Codex llegó al 100 % adentro de una espera.
-        programar()
+        if !captureOnly { programar() }
+    }
+
+    func addActions(_ menu: NSMenu) {
+        menu.addItem(.separator())
+        agregar(menu, "Open dashboard", accion: #selector(abrirTablero))
+        agregar(menu, "Refresh now", accion: #selector(refrescar))
+        agregar(menu, "Quit Quartermaster", accion: #selector(salir))
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === item.menu, let profiles = menuProfiles else { return }
+        menu.removeAllItems()
+        fillOverview(menu, profiles: profiles, now: Date())
+        addActions(menu)
+    }
+
+    func fillOverview(_ menu: NSMenu, profiles perfiles: [PerfilVista], now: Date) {
+        let active = perfiles.filter(\.inOverview)
+        let others = perfiles.filter { !$0.inOverview }
+        let columns = QuotaColumns(active)
+        let title = NSMenuItem()
+        title.view = columns.header()
+        menu.addItem(title)
+        for p in active {
+            let entry = agregar(menu, p.displayName)
+            let detail = detailMenu(p)
+            entry.submenu = detail
+            entry.isEnabled = true
+            let row = columns.row(p, now: now)
+            row.openDetails = { [weak self, weak menu, weak detail] in
+                guard let button = self?.item.button, let detail else { return }
+                menu?.cancelTracking()
+                DispatchQueue.main.async { detail.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button) }
+            }
+            entry.view = row
+        }
+        if !others.isEmpty {
+            let submenu = NSMenu()
+            for p in others {
+                let status = p.dormida ? "inactive" : "no reading"
+                let entry = agregar(submenu, "\(p.displayName) · \(status)")
+                entry.image = ProviderAtlas.shared?.image(ProviderAtlas.shared?.provider(p), size: 16)
+                entry.submenu = detailMenu(p)
+                entry.isEnabled = true
+            }
+            let inactive = others.filter(\.dormida).count
+            let missing = others.count - inactive
+            let labels = [missing > 0 ? "\(missing) without a reading" : nil, inactive > 0 ? "\(inactive) inactive" : nil]
+            let count = agregar(menu, labels.compactMap { $0 }.joined(separator: " · "))
+            count.submenu = submenu
+            count.isEnabled = true
+        }
+        if perfiles.isEmpty { agregar(menu, "No profiles found", activo: false) }
     }
 
     func comoRenglones(_ texto: String) -> NSAttributedString {
@@ -1956,24 +1912,6 @@ final class Barra: NSObject, NSApplicationDelegate {
     ///
     /// Por eso la cara no se elige, se mide: entero, después sin glifos, y
     /// recién al final sin números.
-    func probarCaras(_ caras: [(glifos: Bool, numeros: Bool)], _ piezas: [Trozo]) {
-        guard let boton = item.button, !caras.isEmpty else { return }
-        func intentar(_ i: Int) {
-            boton.image = medidores(piezas, glifos: caras[i].glifos, numeros: caras[i].numeros)
-            DispatchQueue.main.async {
-                if !self.tapadoPorLaMuesca() { self.revisarSiSeVe(); return }
-                if i + 1 < caras.count { intentar(i + 1); return }
-                // Ninguna entró. Antes se quedaba en la última —la que no tiene
-                // números— y el item terminaba mudo justo en la parte que se
-                // viene a mirar, aunque igual estuviera tapado. Si va a estar
-                // tapado de todos modos, que esté tapada la versión completa:
-                // en cuanto el usuario lo cmd-arrastra a un hueco, está todo.
-                boton.image = self.medidores(piezas, glifos: caras[0].glifos, numeros: caras[0].numeros)
-                self.revisarSiSeVe()
-            }
-        }
-        intentar(0)
-    }
     /// El sistema esconde un item que no entra en la barra —y deja `isVisible`
     /// en true igual, así que no se entera nadie. Un número que no se ve es el
     /// mismo bug que el silencio, así que se avisa una vez.
@@ -2003,8 +1941,8 @@ final class Barra: NSObject, NSApplicationDelegate {
         if escondido, !avisoBarraLlena {
             avisoBarraLlena = true
             notificar(titulo: "quartermaster",
-                      cuerpo: "el número está, pero macOS no tiene lugar en la barra: "
-                            + "cmd-arrastrá el item a un hueco, o mirá el tablero con qm-web")
+                      cuerpo: "The menu bar is full. "
+                            + "Command-drag Quartermaster to a free spot or open qm-web.")
         }
     }
 
@@ -2025,114 +1963,38 @@ final class Barra: NSObject, NSApplicationDelegate {
         return it
     }
 
-    /// El item de la barra, dibujado.
-    ///
-    /// Un medidor vertical por cuenta, en el orden del menú, lleno hasta la
-    /// barra que la frena antes y pintado por severidad. Es lo que hace que
-    /// tres cuentas entren en el ancho de una palabra, y además es la forma en
-    /// que se leen las cosas en una barra de menú de macOS: una marca chica y
-    /// callada, no un renglón de texto.
-    ///
-    /// Adentro de cada medidor, una muesca más clara marca dónde va la sesión:
-    /// así el mismo dibujo contesta «¿puedo seguir ahora?» y «¿llego al final
-    /// de la semana?» sin ocupar el doble.
-    func medidores(_ piezas: [Trozo], glifos: Bool, numeros: Bool) -> NSImage {
-        let alto: CGFloat = 22, altoBarra: CGFloat = 15
-        let ancho: CGFloat = 3, entreGrupos: CGFloat = 5
-        let ladoGlifo: CGFloat = glifos ? 9 : 0, aireGlifo: CGFloat = glifos ? 2 : 0
-        let aireNumero: CGFloat = 3
-        // Un solo medidor por cuenta, no dos. Con el glifo adentro, el par no
-        // entraba (158 pt contra los ~137 que deja la muesca) y la escalera
-        // terminaba tirando los números — justo lo que hay que mostrar. Y la
-        // barra de sesión pasó a ser redundante: el número YA es la sesión.
-        // El medidor queda para la sesión, que es la que frena ahora: en la
-        // bandeja de Windows no hay número al lado y es lo único que se ve.
-        let par = ancho
-
-        let fuente = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .medium)
-        // El número de cada cuenta es el de su ventana CORTA —la sesión de
-        // 5 h, o la semanal si el plan no tiene sesión—: es el que contesta
-        // «¿puedo seguir trabajando ahora?». El resto se lee en el panel, que
-        // es donde hay lugar.
-        func texto(_ t: Trozo) -> NSAttributedString? {
-            guard numeros, let s = t.corta else { return nil }
-            // El número es la ventana corta, así que lleva SU estado. Se tiñe
-            // recién cuando aprieta: si se pintara siempre, el color dejaría
-            // de querer decir algo.
-            let n = nivelDe(s, preocupa: t.cortaAlerta)
-            let color: NSColor = (n == .aviso || n == .critico) ? n.color : .labelColor
-            return NSAttributedString(string: "\(t.viejo ? "~" : "")\(s)", attributes: [
-                .font: fuente, .foregroundColor: color,
-            ])
-        }
-
-        var anchos: [CGFloat] = []
-        for t in piezas {
-            let n = texto(t)
-            anchos.append(ladoGlifo + aireGlifo + par + (n == nil ? 0 : aireNumero + ceil(n!.size().width)))
-        }
-        let total = anchos.reduce(0, +) + CGFloat(max(0, piezas.count - 1)) * entreGrupos
-
-        let img = NSImage(size: NSSize(width: max(total, 4), height: alto), flipped: false) { _ in
-            let base = (alto - altoBarra) / 2
-            let radio = ancho / 2
-
-            func barra(_ x: CGFloat, _ pct: Int, _ color: NSColor) {
-                let pista = NSRect(x: x, y: base, width: ancho, height: altoBarra)
-                NSColor.labelColor.withAlphaComponent(0.16).setFill()
-                NSBezierPath(roundedRect: pista, xRadius: radio, yRadius: radio).fill()
-                let h = max(ancho, altoBarra * CGFloat(min(100, max(0, pct))) / 100)
-                color.setFill()
-                NSBezierPath(roundedRect: NSRect(x: x, y: base, width: ancho, height: h),
-                             xRadius: radio, yRadius: radio).fill()
-            }
-
-            var x: CGFloat = 0
-            for (i, t) in piezas.enumerated() {
-                // El glifo dice QUÉ suscripción es: la forma, el producto; el
-                // color, cuál de ellas. La identidad va acá y nunca en los
-                // medidores, que están reservados para el estado.
-                if glifos {
-                    glifoProducto(t.producto, colorCuenta(t.indice), ladoGlifo)
-                        .draw(in: NSRect(x: x, y: (alto - ladoGlifo) / 2, width: ladoGlifo, height: ladoGlifo))
-                }
-                let xb = x + ladoGlifo + aireGlifo
-                // El medidor es la ventana CORTA: la que te frena AHORA, la
-                // única que se mueve dentro del rato que estás mirando la
-                // barra. Con sesión de 5 h es la sesión —la semanal se mueve
-                // dos píxeles por día—; sin sesión, la semanal es la corta.
-                barra(xb, t.corta ?? 0,
-                      t.corta == nil ? NSColor.labelColor.withAlphaComponent(0.16)
-                                     : nivelDe(t.corta!, preocupa: t.cortaAlerta).color)
-                if let n = texto(t) {
-                    n.draw(at: NSPoint(x: xb + par + aireNumero, y: (alto - n.size().height) / 2))
-                }
-                x += anchos[i] + entreGrupos
+    /// El Q y un medidor de cuota disponible por cuenta activa.
+    func medidores(_ pieces: [Trozo]) -> NSImage {
+        let logo = ProviderAtlas.shared?.image("quartermaster", size: 17)
+        let size = NSSize(width: 18 + CGFloat(pieces.count) * 6, height: 20)
+        let image = NSImage(size: size, flipped: false) { _ in
+            logo?.draw(in: NSRect(x: 0, y: 2, width: 17, height: 17))
+            for (i, t) in pieces.enumerated() {
+                let x = 19 + CGFloat(i) * 6
+                NSColor.black.withAlphaComponent(0.25).setFill()
+                NSRect(x: x, y: 4, width: 3, height: 11).fill()
+                guard let used = t.availableUsed else { continue }
+                NSColor.black.withAlphaComponent(t.viejo ? 0.55 : 1).setFill()
+                NSRect(x: x, y: 4, width: 3, height: 11 * CGFloat(max(0, min(100, 100 - used))) / 100).fill()
             }
             return true
         }
-        img.isTemplate = false
-        img.accessibilityDescription = piezas
-            .map { t in
-                let d = t.diario.map { "hoy \($0) por ciento del día" } ?? "el día todavía no se puede medir"
-                let a = t.sesion.map { "sesión \($0) por ciento" } ?? "sin sesión"
-                let b = t.semanal.map { "semana \($0) por ciento" } ?? "sin semanal"
-                return "\(t.nombre): \(d), \(a), \(b)\(t.sesionAlerta || t.semanalAlerta ? ", con aviso" : "")"
-            }
-            .joined(separator: "; ")
-        return img
+        image.isTemplate = true
+        image.accessibilityDescription = (["Quartermaster"] + pieces.map { t in
+            guard let used = t.availableUsed else { return "\(t.nombre), no current reading" }
+            return "\(t.nombre), \(100 - used)% remaining" + (t.viejo ? ", stale reading" : "")
+        }).joined(separator: ", ")
+        return image
     }
 
-    /// El ícono de cada cuenta. SF Symbols no trae ni el de Claude ni el de
-    /// Codex, así que se usan los dos que más se les parecen y que además se
-    /// distinguen de un vistazo: el asterisco —que es la forma de la marca de
-    /// Claude— y los chevrones de código para Codex.
-    func iconoProducto(_ producto: String) -> NSImage? {
-        let simbolo = producto == "codex" ? "chevron.left.forwardslash.chevron.right" : "asterisk"
-        guard let img = NSImage(systemSymbolName: simbolo, accessibilityDescription: producto) else { return nil }
-        img.isTemplate = true
-        img.size = NSSize(width: 13, height: 13)
-        return img
+    func detailMenu(_ p: PerfilVista) -> NSMenu {
+        let menu = NSMenu(title: p.displayName)
+        let detail = NSMenuItem()
+        detail.view = VistaCuenta(p, icono: ProviderAtlas.shared?.image(ProviderAtlas.shared?.provider(p), size: 15))
+        menu.addItem(detail)
+        menu.addItem(.separator())
+        agregar(menu, "Open dashboard", accion: #selector(abrirTablero))
+        return menu
     }
 
     func icono(_ nombre: String) -> NSImage? {
@@ -2159,7 +2021,7 @@ final class Barra: NSObject, NSApplicationDelegate {
             // Ventana nueva, y en la anterior estabas contra el techo.
             if minuto != minutoAntes, pctAntes >= 80, v.porcentaje < pctAntes {
                 notificar(titulo: "quartermaster · \(corto(p.nombre))",
-                          cuerpo: "\(v.nombre) se reinició: estabas \(pctAntes) % y ahora vas \(v.porcentaje) %")
+                          cuerpo: "\(v.nombre) reset from \(pctAntes)% to \(v.porcentaje) %")
             }
         }
         guardarPrevios()
@@ -2175,8 +2037,8 @@ final class Barra: NSObject, NSApplicationDelegate {
                 if avisados.insert(clave).inserted {
                     guardarAvisados()
                     notificar(titulo: "quartermaster · \(corto(p.nombre))",
-                              cuerpo: "\(v.nombre) al \(v.porcentaje) %"
-                                      + (v.reinicia.map { " · reinicia en \(duracion(Int($0.timeIntervalSinceNow)))" } ?? ""))
+                              cuerpo: "\(v.nombre) at \(v.porcentaje)%"
+                                      + (v.reinicia.map { " · resets in \(duracion(Int($0.timeIntervalSinceNow)))" } ?? ""))
                 }
             }
         }
@@ -2187,8 +2049,8 @@ final class Barra: NSObject, NSApplicationDelegate {
             if avisados.insert(clave).inserted {
                 guardarAvisados()
                 notificar(titulo: "quartermaster · \(corto(p.nombre))",
-                          cuerpo: "vas a tocar el techo de \(cual.nombre) en "
-                                  + "\(duracion(Int(pr.techo.timeIntervalSinceNow))), antes del reinicio")
+                          cuerpo: "Projected to reach the limit for \(cual.nombre) in "
+                                  + "\(duracion(Int(pr.techo.timeIntervalSinceNow))), before reset")
             }
         }
     }
@@ -2232,7 +2094,15 @@ final class Barra: NSObject, NSApplicationDelegate {
         }
         // Y el menú, que es donde se contesta la pregunta entera. Mismo motivo:
         // no hay forma de mirarlo con screencapture.
-        let vistas = (item.menu?.items ?? []).compactMap { $0.view }
+        let items = item.menu?.items ?? []
+        let menuWidth = items.compactMap { $0.view?.frame.width }.max() ?? ANCHO_MENU
+        let vistas: [NSView] = items.map { entry in
+            if let view = entry.view { return view }
+            let view = QuotaMenuRow(frame: NSRect(x: 0, y: 0, width: menuWidth, height: entry.isSeparatorItem ? 7 : 22))
+            if entry.isSeparatorItem { view.divider(at: 3) }
+            else { view.text(entry.title, at: 12, 3, width: menuWidth - 24, font: letra(12)) }
+            return view
+        }
         if !vistas.isEmpty {
             let ancho = vistas.map(\.frame.width).max() ?? 340
             let altoTotal = vistas.map(\.frame.height).reduce(0, +) + CGFloat(vistas.count - 1)

@@ -309,6 +309,9 @@ Sway y river, que es justo donde el indicador de GNOME no sirve.
 
 ```sh
 sudo install -m755 paquetes/waybar/qm-waybar /usr/local/bin/qm-waybar
+install -d "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/quartermaster"
+install -m644 paquetes/waybar/quartermaster-providers.ttf src/render/dashboard/providers.json "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/quartermaster/"
+fc-cache "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/quartermaster"
 ```
 
 Como todos los renderers, sólo dibuja: le pide `qm --json --breve` y lee
