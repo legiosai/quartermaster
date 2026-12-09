@@ -22,7 +22,8 @@ mkdir -p "$SALIDA"
 for FIXTURE in "$@"; do
   nombre=$(basename "$FIXTURE" .json)
   falso=$(mktemp -d)
-  mkdir -p "$falso/bin"
+  mkdir -p "$falso/bin" "$falso/src/render"
+  ln -s "$RAIZ/src/render/dashboard" "$falso/src/render/dashboard"
   python3 "$RAIZ/scripts/fixture-a-ahora.py" "$FIXTURE" "$falso/datos.json"
   cat > "$falso/bin/qm" <<EOF
 #!/bin/sh

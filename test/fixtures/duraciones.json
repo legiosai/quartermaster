@@ -3,11 +3,11 @@
   "casos": [
     [
       -1,
-      "vencido"
+      "expired"
     ],
     [
       -100000,
-      "vencido"
+      "expired"
     ],
     [
       0,

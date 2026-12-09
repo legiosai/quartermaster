@@ -381,7 +381,7 @@ def duracion(segundos: int) -> str:
     que pasa todo lo que se imprime, y es la única con tests.
     """
     if segundos < 0:
-        return "vencido"
+        return "expired"
     h, m = segundos // 3600, (segundos % 3600) // 60
     if h >= 24:
         d = h // 24
@@ -1533,7 +1533,7 @@ class VistaResumen:
         elif self.pct >= 95:
             # Cuando ya te frenó, lo que importa no es cuándo «reinicia»: es
             # cuándo volvés a poder trabajar. Misma fecha, otra pregunta.
-            texto, urgente = f"libre en {duracion(seg)}", True
+            texto, urgente = f"Available in {duracion(seg)}", True
         else:
             texto, urgente = reinicio(seg), False
         if hora and seg is not None and seg >= 0:

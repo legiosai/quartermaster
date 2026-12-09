@@ -190,11 +190,11 @@ func corto(_ nombre: String) -> String {
 /// imprime el CLI— y está congelado en test/fixtures/duraciones.json.
 /// `make gate-duraciones` corre las cuatro implementaciones y las compara.
 ///
-/// Antes esta decía "ya", "1h" y "1d0h" donde el CLI decía "Expired", "1h00m" y
+/// Antes esta decía "ya", "1h" y "1d0h" donde el CLI decía "vencido", "1h00m" y
 /// "1d". Eran dos convenciones conviviendo, y sobrevivieron porque nadie había
 /// comparado una GUI contra el CLI.
 func duracion(_ segundos: Int) -> String {
-    if segundos < 0 { return "Expired" }
+    if segundos < 0 { return "expired" }
     let h = segundos / 3600, m = (segundos % 3600) / 60
     if h >= 24 { return h % 24 == 0 ? "\(h / 24)d" : "\(h / 24)d\(h % 24)h" }
     if h > 0 { return String(format: "%dh%02dm", h, m) }

@@ -414,7 +414,7 @@ function Dur([int]$segundos) {
   # Antes esta decía 'ya', '1h' y '1d0h' donde el CLI decía 'vencido', '1h00m' y
   # '1d'. Eran dos convenciones conviviendo, y sobrevivieron porque nadie había
   # comparado una GUI contra el CLI.
-  if ($segundos -lt 0) { return 'vencido' }
+  if ($segundos -lt 0) { return 'expired' }
   $h = [int][math]::Floor($segundos / 3600)
   $m = [int][math]::Floor(($segundos % 3600) / 60)
   if ($h -ge 24) {
