@@ -1841,7 +1841,7 @@ def piezas_de(datos, avisar=None) -> list[dict]:
             "nombre": nombre,
             "perfil": p["perfil"],
             "producto": p.get("producto") or "claude",
-            "marca": marca_de(p),
+            "marca": marca_de(p) or (p.get("plan") if p.get("producto") == "opencode" else None),
             "libre": disponible(corta),
             "indice": len(piezas),
             "sesion": ses.get("porcentaje") if ses else None,
@@ -1914,9 +1914,9 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
         _redondeado(cr, x, base, ANCHO_MEDIDOR, ALTO_MEDIDOR, radio)
         _color(cr, TEMA.pista)
         cr.fill()
-        if pct is None:
+        if pct is None or pct <= 0:
             return
-        # Crece desde abajo, como el de macOS: lleno es «no te queda nada».
+        # The fill grows from the bottom with the remaining quota.
         alto = max(ANCHO_MEDIDOR, ALTO_MEDIDOR * max(0.0, min(100.0, pct)) / 100.0)
         _redondeado(cr, x, base + ALTO_MEDIDOR - alto, ANCHO_MEDIDOR, alto, radio)
         _color(cr, color)
@@ -1927,11 +1927,13 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
 
     x = 0.0
     for i, t in enumerate(piezas):
-        # El glifo dice QUÉ suscripción es: la forma, el producto; el color,
-        # cuál de ellas. La identidad va acá y nunca en los medidores, que
-        # están reservados para el estado.
-        glifo_producto(cr, t.get("marca", t["producto"]), TEMA.color_cuenta(t["indice"]),
-                       x, (ALTO_ITEM - LADO_GLIFO) / 2, LADO_GLIFO)
+        marca = t.get("marca") or t["producto"]
+        if marca in MARCAS["marks"] and ATLAS is not None:
+            glifo_producto(cr, marca, None, x, (ALTO_ITEM - LADO_GLIFO) / 2, LADO_GLIFO)
+        else:
+            label = marca[:2].upper()
+            alto = pluma.alto(label, 9, Pango.Weight.MEDIUM)
+            pluma.escribir(x, (ALTO_ITEM - alto) / 2, label, 9, TEMA.etiqueta, Pango.Weight.MEDIUM)
         xb = x + LADO_GLIFO + AIRE_GLIFO
         # El medidor es la ventana CORTA: la que te frena AHORA, la única que se
         # mueve dentro del rato que estás mirando la barra. Con sesión de 5 h es

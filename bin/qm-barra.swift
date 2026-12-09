@@ -288,6 +288,7 @@ enum Presupuesto {
 struct Trozo {
     let nombre: String
     let producto: String
+    let marca: String
     /// La sesión de 5 h, si el plan la tiene.
     let sesion: Int?
     /// La peor de las semanales: «¿llego al final?». Ya no va como medidor —se
@@ -1517,7 +1518,9 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // El renglón que separa una corrida de otra en el log: sin esto no se
         // sabe si dos líneas son del mismo proceso ni desde cuándo corre.
         registrar("arranca · qm=\(rutaQm()) · pid \(ProcessInfo.processInfo.processIdentifier)")
-        item.button?.title = "qm…"
+        item.button?.imagePosition = .imageOnly
+        item.button?.image = icono("ellipsis")
+        item.button?.toolTip = "Loading quota"
         item.menu = NSMenu()
         actividad = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiated, .idleSystemSleepDisabled],
@@ -1767,7 +1770,7 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if porque != ultimaFalla { registrar("lectura de qm falló: \(porque)") }
             ultimaFalla = porque
             menuProfiles = nil
-            item.button?.attributedTitle = comoRenglones("qm ✕")
+            item.button?.toolTip = porque
             item.button?.image = icono("exclamationmark.triangle.fill")
             agregar(menu, porque, activo: false)
 
@@ -1795,6 +1798,7 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
                     piezas.append(Trozo(
                         nombre: corto(p.nombre), producto: p.producto,
+                        marca: ProviderAtlas.shared?.provider(p) ?? (p.producto == "opencode" ? p.providerID ?? p.nombre : p.producto),
                         sesion: ses?.vencida == true ? nil : ses?.porcentaje,
                         semanal: sem?.vencida == true ? nil : sem?.porcentaje,
                         viejo: viejo,
@@ -1817,10 +1821,10 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let pr = p.proyeccion, pr.chocas else { return nil }
                 return pr.techo.timeIntervalSinceNow / 60
             }.min()
-            item.button?.imagePosition = .imageOnly
-            item.button?.attributedTitle = NSAttributedString(string: "")
             let displayed = piezas.filter { piece in perfiles.contains { $0.inOverview && $0.nombre == piece.perfil && $0.producto == piece.producto } }
-            item.button?.image = medidores(displayed)
+            let image = medidores(displayed)
+            item.button?.image = image
+            item.button?.toolTip = image.accessibilityDescription
             if !captureOnly { DispatchQueue.main.async { self.revisarSiSeVe() } }
         }
 
@@ -1897,24 +1901,7 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if perfiles.isEmpty { agregar(menu, "No profiles found", activo: false) }
     }
 
-    func comoRenglones(_ texto: String) -> NSAttributedString {
-        NSAttributedString(string: texto, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .regular),
-            .foregroundColor: NSColor.labelColor,
-        ])
-    }
-
-    /// La barra de menú de una Mac con muesca tiene mucho menos lugar del que
-    /// aparenta: los items se acomodan de derecha a izquierda y el sistema
-    /// esconde —sin decir nada, y con `isVisible` en true— al que caería abajo
-    /// de la muesca. Medido acá: quedaban ~137 puntos, y el item con glifos,
-    /// medidores y números pedía 158.
-    ///
-    /// Por eso la cara no se elige, se mide: entero, después sin glifos, y
-    /// recién al final sin números.
-    /// El sistema esconde un item que no entra en la barra —y deja `isVisible`
-    /// en true igual, así que no se entera nadie. Un número que no se ve es el
-    /// mismo bug que el silencio, así que se avisa una vez.
+    /// Detect an item hidden by the screen edge or camera housing.
     func revisarSiSeVe() {
         guard let v = item.button?.window else { return }
         // Antes esto miraba `minX < 0`, y estaba mal: en una pantalla ubicada a
@@ -1963,27 +1950,44 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return it
     }
 
-    /// El Q y un medidor de cuota disponible por cuenta activa.
+    /// Each visible account has its own provider mark immediately to the left of its meter.
     func medidores(_ pieces: [Trozo]) -> NSImage {
-        let logo = ProviderAtlas.shared?.image("quartermaster", size: 17)
-        let size = NSSize(width: 18 + CGFloat(pieces.count) * 6, height: 20)
-        let image = NSImage(size: size, flipped: false) { _ in
-            logo?.draw(in: NSRect(x: 0, y: 2, width: 17, height: 17))
+        let side: CGFloat = pieces.count > 5 ? 12 : 14
+        let gap: CGFloat = 2, meter: CGFloat = 3, between: CGFloat = 5
+        let group = side + gap + meter
+        let width = pieces.isEmpty ? 12 : CGFloat(pieces.count) * (group + between) - between
+        let marks = pieces.map { ProviderAtlas.shared?.image($0.marca, size: side) }
+        let image = NSImage(size: NSSize(width: width, height: 20), flipped: false) { rect in
+            if pieces.isEmpty {
+                NSColor.black.setFill()
+                NSRect(x: 2, y: 9, width: 8, height: 2).fill()
+            }
             for (i, t) in pieces.enumerated() {
-                let x = 19 + CGFloat(i) * 6
+                let x = CGFloat(i) * (group + between)
+                let bounds = NSRect(x: x, y: (rect.height - side) / 2, width: side, height: side)
+                if let mark = marks[i] {
+                    mark.draw(in: bounds)
+                } else {
+                    let label = NSAttributedString(string: String(t.marca.prefix(2)).uppercased(), attributes: [
+                        .font: NSFont.monospacedSystemFont(ofSize: 9, weight: .medium), .foregroundColor: NSColor.black,
+                    ])
+                    label.draw(at: NSPoint(x: bounds.midX - label.size().width / 2, y: bounds.midY - label.size().height / 2))
+                }
+                let track = NSRect(x: bounds.maxX + gap, y: 3, width: meter, height: 14)
                 NSColor.black.withAlphaComponent(0.25).setFill()
-                NSRect(x: x, y: 4, width: 3, height: 11).fill()
+                track.fill()
                 guard let used = t.availableUsed else { continue }
+                let fraction = CGFloat(max(0, min(100, 100 - used))) / 100
                 NSColor.black.withAlphaComponent(t.viejo ? 0.55 : 1).setFill()
-                NSRect(x: x, y: 4, width: 3, height: 11 * CGFloat(max(0, min(100, 100 - used))) / 100).fill()
+                NSRect(x: track.minX, y: track.minY, width: meter, height: track.height * fraction).fill()
             }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = (["Quartermaster"] + pieces.map { t in
+        image.accessibilityDescription = pieces.isEmpty ? "Quartermaster, no current readings" : pieces.map { t in
             guard let used = t.availableUsed else { return "\(t.nombre), no current reading" }
             return "\(t.nombre), \(100 - used)% remaining" + (t.viejo ? ", stale reading" : "")
-        }).joined(separator: ", ")
+        }.joined(separator: ", ")
         return image
     }
 

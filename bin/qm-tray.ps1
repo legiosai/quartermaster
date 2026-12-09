@@ -253,36 +253,6 @@ function NivelDe([double]$pct, [bool]$preocupa) {
   return 'ok'
 }
 
-# El color con que se identifica cada cuenta, en sus dos versiones.
-#
-# Deliberadamente lejos de la paleta de estado: verde, ámbar y rojo están
-# reservados y no pueden significar además «esta es la cuenta 2».
-#
-# Son DOS tablas por lo mismo que colorCuenta() en Swift devuelve un NSColor
-# dinámico: el mismo azul no sirve sobre los dos fondos. La diferencia es que
-# acá hay que elegir a mano, y hay que elegir DOS VECES, porque el menú y la
-# barra de tareas son superficies distintas con temas distintos. Medido en esta
-# máquina: AppsUseLightTheme=0 y aun así SystemColors.Menu da 240,240,240 —los
-# colores de sistema de Win32 no siguen al tema oscuro— mientras la barra de
-# tareas sí es oscura. Con una sola tabla, los chevrones de codex (#4a3aa7)
-# quedaban casi invisibles sobre la barra negra, que es la de fábrica. Se vio
-# mirando el ícono a 16x16; no se deduce del código.
-$COLOR_CUENTA_CLARO = @(
-  [System.Drawing.Color]::FromArgb(42, 120, 214),   # #2a78d6
-  [System.Drawing.Color]::FromArgb(74, 58, 167),    # #4a3aa7
-  [System.Drawing.Color]::FromArgb(232, 123, 164)   # #e87ba4
-)
-$COLOR_CUENTA_OSCURO = @(
-  [System.Drawing.Color]::FromArgb(57, 135, 229),   # #3987e5
-  [System.Drawing.Color]::FromArgb(144, 133, 233),  # #9085e9
-  [System.Drawing.Color]::FromArgb(213, 81, 129)    # #d55181
-)
-
-function ColorCuenta([int]$i, [bool]$fondoOscuro) {
-  $tabla = if ($fondoOscuro) { $COLOR_CUENTA_OSCURO } else { $COLOR_CUENTA_CLARO }
-  return $tabla[$i % $tabla.Count]
-}
-
 # ¿Es oscura la barra de tareas? Es OTRA clave que la de las apps. Si no está,
 # oscura: es la de fábrica. Se relee en cada tick, así que cambiar el tema se
 # nota en la vuelta siguiente sin reiniciar nada.
@@ -2224,74 +2194,50 @@ function DibujarPieLectura([double]$falta) {
 # clara u oscura y el ícono no se entera, así que un gris translúcido es lo
 # único que se ve en las dos.
 
-# El ícono general: la marca de quartermaster, que ya es un medidor.
-#
-# El logo (docs/logo-mono.svg) es un anillo INCOMPLETO con una cola en diagonal
-# —un manómetro—, así que la marca y el medidor son el mismo dibujo: el arco se
-# llena hasta el peor porcentaje de la máquina y se pinta con el color de ese
-# estado, y la cola va siempre porque es lo que hace que se lea como la marca y
-# no como un donut más. Un logo que nunca cambia de color sería una marca y no
-# un indicador, y en una bandeja el ícono tiene que decir algo de un vistazo.
-#
-# Las medidas salen del SVG, que está en un viewBox de 64: centro (32,32),
-# radio 20, trazo 9, cola de (41,41) a (51.5,51.5). Acá se dibuja a 32 px, o
-# sea la mitad de todo.
-function IconoGeneral([double]$pct, [string]$nivel) {
-  $lado = 32
-  $k = $lado / 64.0
-  $bmp = Lienzo $lado $lado
+# Keep the all-profiles shortcut in its existing tray slot. When a quota governs,
+# identify it with the same provider and remaining meter as the profile icons.
+function IconoGeneral($datos) {
+  $lider = Campo $datos 'frenaPrimero'
+  $v = Campo $lider 'ventana'
+  if ($null -ne $v) {
+    foreach ($p in $datos.perfiles) {
+      if ($p.perfil -ne $lider.perfil -or ((Campo $lider 'producto') -and $p.producto -ne $lider.producto)) { continue }
+      return (IconoCuenta $p (Disponible $v) (NivelDe $v.porcentaje ([bool](Campo $v 'preocupa'))))
+    }
+  }
+  # The neutral dash still opens the overview when there is no current reading.
+  $bmp = Lienzo 32 32
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-  $g.Clear([System.Drawing.Color]::Transparent)
-
-  $grosor = [float](9 * $k)
-  $r = 20 * $k
-  $c = 32 * $k
-  $caja = New-Object System.Drawing.RectangleF(($c - $r), ($c - $r), (2 * $r), (2 * $r))
-
-  # La pista, igual que en el logo: el mismo trazo al 20 %. Gris y no del color
-  # del estado, porque la barra de tareas puede ser clara u oscura.
-  $lapPista = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(105, 128, 128, 128), $grosor)
-  $g.DrawEllipse($lapPista, $caja)
-
-  $col = $PALETA[$nivel]
-  $lap = New-Object System.Drawing.Pen($col, $grosor)
-  $lap.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-  $lap.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-  # El logo abre el anillo a los 240°, así que el medidor llena ESE recorrido y
-  # no los 360: el hueco de arriba a la izquierda es parte de la marca.
-  $barrido = [float]([math]::Max(4, [math]::Min(240, $pct * 2.4)))
-  $g.DrawArc($lap, $caja, -90, $barrido)
-
-  # La cola, que es lo que distingue la marca de un anillo cualquiera.
-  $g.DrawLine($lap, [float](41 * $k), [float](41 * $k), [float](51.5 * $k), [float](51.5 * $k))
-
-  $h = $bmp.GetHicon()
-  $ico = [System.Drawing.Icon]::FromHandle($h)
-  $clon = $ico.Clone()
-  [Qm.Nativo]::DestroyIcon($h) | Out-Null
-  $ico.Dispose(); $g.Dispose(); $bmp.Dispose(); $lapPista.Dispose(); $lap.Dispose()
-  return $clon
+  try {
+    $ink = if ($script:BarraOscura) { [System.Drawing.Brushes]::White } else { [System.Drawing.Brushes]::Black }
+    $g.FillRectangle($ink, 7, 14, 18, 4)
+    return (IconoDesdeBitmap $bmp)
+  } finally { $g.Dispose(); $bmp.Dispose() }
 }
 
-# Un trozo de la tira de macOS, hecho ícono: el glifo del producto y, al lado,
-# el medidor vertical de la sesión de 5 h (o de la semanal, si no hay sesión).
-#
-# El glifo dice QUÉ suscripción es —la forma, el producto; el color, cuál de
-# ellas— y el medidor dice cómo va. La identidad va en el glifo y nunca en el
-# medidor, que está reservado para el estado: verde, ámbar y rojo no pueden
-# significar además «esta es la cuenta 2».
-#
-# Se dibuja a 32 px, que es lo que pide la bandeja al 200 %, y Windows lo baja
-# a 16 cuando hace falta. Por eso el trazo del glifo va explícito y grueso.
-function IconoCuenta([string]$producto, $colorCuenta, $corta, [string]$nivelCorta) {
+function IconoDesdeBitmap($bmp) {
+  $handle = $bmp.GetHicon()
+  $ico = [System.Drawing.Icon]::FromHandle($handle)
+  try { return $ico.Clone() }
+  finally { $ico.Dispose(); [Qm.Nativo]::DestroyIcon($handle) | Out-Null }
+}
+
+function IconoCuenta($p, $corta, [string]$nivelCorta) {
   $lado = 32
   $bmp = Lienzo $lado $lado
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $g.Clear([System.Drawing.Color]::Transparent)
-
-  GlifoProducto $g $producto ([bool]$script:BarraOscura) 0 6 20
+  $marca = MarcaDe $p
+  if ($marca) { GlifoProducto $g $marca ([bool]$script:BarraOscura) 0 6 20 }
+  else {
+    $nombre = if ($p.producto -eq 'opencode' -and (Campo $p 'plan')) { $p.plan } else { $p.producto }
+    if ($nombre) {
+      $etiqueta = $nombre.Substring(0,[Math]::Min(2,$nombre.Length)).ToUpperInvariant()
+      $ink = if ($script:BarraOscura) { [System.Drawing.Brushes]::White } else { [System.Drawing.Brushes]::Black }
+      $g.DrawString($etiqueta, [System.Drawing.SystemFonts]::DefaultFont, $ink, [float]0, [float]8)
+    }
+  }
 
   # El medidor es la ventana CORTA —la sesión de 5 h, o la semanal si el plan no
   # tiene sesión—: es la que te frena AHORA y la única que se mueve dentro del
@@ -2306,7 +2252,7 @@ function IconoCuenta([string]$producto, $colorCuenta, $corta, [string]$nivelCort
   $brPista = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105, 128, 128, 128))
   RectRedondeado $g (New-Object System.Drawing.RectangleF($x, $y0, $ancho, $altoBarra)) $r $brPista
   $brPista.Dispose()
-  if ($null -ne $corta) {
+  if ($null -ne $corta -and $corta -gt 0) {
     $frac = [math]::Max(0, [math]::Min(100, $corta)) / 100
     $h = [math]::Max($ancho, $altoBarra * $frac)
     $br = New-Object System.Drawing.SolidBrush($PALETA[$nivelCorta])
@@ -2315,14 +2261,8 @@ function IconoCuenta([string]$producto, $colorCuenta, $corta, [string]$nivelCort
     $br.Dispose()
   }
 
-  $handle = $bmp.GetHicon()
-  $ico = [System.Drawing.Icon]::FromHandle($handle)
-  # Se clona para poder destruir el handle ya mismo: GetHicon() entrega uno que
-  # el GC no libera, y esto se rehace cada tick por cada cuenta.
-  $clon = $ico.Clone()
-  [Qm.Nativo]::DestroyIcon($handle) | Out-Null
-  $ico.Dispose(); $g.Dispose(); $bmp.Dispose()
-  return $clon
+  try { return (IconoDesdeBitmap $bmp) }
+  finally { $g.Dispose(); $bmp.Dispose() }
 }
 
 # ── datos ───────────────────────────────────────────────────────────────
@@ -3142,10 +3082,10 @@ function ModeloPaneles($datos, [bool]$avisar) {
   $bitmaps = @()
 
   if ($datos -is [string]) {
-    # Sin datos no hay cuentas: queda el general solo, con el arco vacío.
+    # Keep the overview accessible when reading profiles fails.
     $paneles['general'] = @()
     $frases['general'] = $datos
-    $tira += @{ clave = 'general'; icono = (IconoGeneral 0 'atento'); texto = "qm · $datos" }
+    $tira += @{ clave = 'general'; icono = (IconoGeneral $null); texto = "qm · $datos" }
     return @{ paneles = $paneles; frases = $frases; tira = $tira; bitmaps = $bitmaps }
   }
 
@@ -3159,9 +3099,7 @@ function ModeloPaneles($datos, [bool]$avisar) {
   $bitmaps += $header
   $general += $header
 
-  # El índice del color de cuenta avanza sólo con las que dejaron número, igual
-  # que iCuenta en qm-barra.swift: una cuenta muda no gasta un color, así que
-  # las que se ven conservan el suyo de una lectura a la otra.
+  # Count the profiles with a quota reading for the overview tooltip.
   $iCuenta = 0
   $calladas = @()
   foreach ($p in $datos.perfiles) {
@@ -3170,8 +3108,6 @@ function ModeloPaneles($datos, [bool]$avisar) {
     $general += $row
     $cuota = $p.cuota
     $nombre = Corto $p.perfil
-    # El del ÍCONO, que va sobre la barra de tareas y puede no ser el mismo.
-    $colorCuenta = ColorCuenta $iCuenta $script:BarraOscura
 
     # Un lugar en la tira POR PERFIL, tenga número o no.
     #
@@ -3206,7 +3142,7 @@ function ModeloPaneles($datos, [bool]$avisar) {
       $paneles[$nombre] = @($suya)
       $tira += @{
         clave = $nombre
-        icono = (IconoCuenta (MarcaDe $p) $colorCuenta $null 'ok')
+        icono = (IconoCuenta $p $null 'ok')
         texto = "$nombre · $frase"
       }
       continue
@@ -3246,8 +3182,7 @@ function ModeloPaneles($datos, [bool]$avisar) {
     }
     $tira += @{
       clave = $nombre
-      icono = (IconoCuenta (MarcaDe $p) $colorCuenta `
-          $(Disponible $corta) $nivelCorta)
+      icono = (IconoCuenta $p (Disponible $corta) $nivelCorta)
       texto = ($partes -join ' · ')
     }
 
@@ -3283,12 +3218,11 @@ function ModeloPaneles($datos, [bool]$avisar) {
   # El general va PRIMERO en la tira: Windows ordena los íconos por orden de
   # registro, así que éste es el orden en que aparecen, y el de la máquina
   # entera es el que uno busca cuando no sabe qué cuenta mirar.
-  $nivelPico = NivelDe ([int][math]::Round($pico)) ([bool]($null -ne $alTecho))
   $paneles.Insert(0, 'general', $general)
   $tira = @(@{
       clave = 'general'
-      icono = (IconoGeneral $pico $nivelPico)
-      texto = ('quartermaster · {0} profiles with a reading' -f $iCuenta, [int][math]::Round($pico))
+      icono = (IconoGeneral $datos)
+      texto = ('quartermaster · {0} profiles with a reading' -f $iCuenta)
     }) + $tira
   if (-not @($datos.perfiles).Count) { $frases['general'] = 'No profiles found' }
 
@@ -3352,8 +3286,8 @@ function Refrescar {
     # Una bandeja vacía es el silencio otra vez, y acá sería un silencio que se
     # causó el usuario con un -Iconos que no coincide con nada. Queda el general
     # y se dice por qué.
-    $tira = @(@{ clave = 'general'; icono = (IconoGeneral 0 'atento')
-                 texto = 'quartermaster · no quedó ningún ícono elegido' })
+    $tira = @(@{ clave = 'general'; icono = (IconoGeneral $null)
+                 texto = 'Quartermaster · no tray icons selected' })
     if (-not $paneles.Contains('general')) { $paneles['general'] = @() }
   }
 
