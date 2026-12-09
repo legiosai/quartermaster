@@ -1834,7 +1834,7 @@ def piezas_de(datos, avisar=None) -> list[dict]:
         # medido el 2026-09-27: `sesion: null` y sólo `weekly_all`— y ahí la
         # semanal ES la que te frena ahora. Dejar la pista vacía hacía que la
         # cuenta se viera sin número ni medidor, como si no tuviera cuota.
-        corta = ses or sem
+        corta = cuota.get("barraAlternativa") or ses or sem
         diario = pct_diario(p.get("presupuesto"))
         nombre = corto(p["perfil"])
         piezas.append({
@@ -1843,6 +1843,7 @@ def piezas_de(datos, avisar=None) -> list[dict]:
             "producto": p.get("producto") or "claude",
             "marca": marca_de(p) or (p.get("plan") if p.get("producto") == "opencode" else None),
             "libre": disponible(corta),
+            "etiqueta_barra": etiqueta_de(corta) if corta else "Quota",
             "indice": len(piezas),
             "sesion": ses.get("porcentaje") if ses else None,
             "sesion_alerta": alerta(ses),
@@ -1954,7 +1955,7 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
 
     superficie.write_to_png(destino)
     return ancho_total, ALTO_ITEM, "; ".join(
-        f"{t['nombre']} · {_numero_de(t)}% remaining" if _numero_de(t) is not None
+        f"{t['nombre']} · {t.get('etiqueta_barra', 'Quota')} {_numero_de(t)}% remaining" if _numero_de(t) is not None
         else f"{t['nombre']} · no current reading" for t in piezas
     )
 

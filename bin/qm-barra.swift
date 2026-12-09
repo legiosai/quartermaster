@@ -295,14 +295,10 @@ struct Trozo {
     /// movía dos píxeles por día, así que a media semana estaba siempre por la
     /// mitad— pero sigue contando para el aviso.
     let semanal: Int?
-    /// La ventana corta: «¿puedo seguir ahora?». Va como medidor y como número.
-    /// Es la sesión o, si el plan no tiene sesión —Codex Pro, medido el
-    /// 2026-09-27: `sesion: null` y sólo `weekly_all`—, la semanal: ahí ES la
-    /// que te frena ahora, y sin ella la cuenta quedaba sin número ni medidor.
-    var corta: Int? { sesion ?? semanal }
+    let enBarra: Ventana?
     var availableUsed: Int? {
-        let reset = sesion != nil ? reiniciaSesion : reiniciaSemanal
-        return (reset.map { $0 <= Date() } ?? false) ? nil : corta
+        guard let enBarra, enBarra.current(at: Date()) else { return nil }
+        return enBarra.porcentaje
     }
     let viejo: Bool
     /// Lo que hace falta para decidir si se le pregunta al endpoint: el nombre
@@ -367,6 +363,7 @@ struct PerfilVista {
     let frena: Ventana?
     let sesion: Ventana?
     let semanal: Ventana?
+    let barraAlternativa: Ventana?
     let measuredAt: Date?
     let fallbackAge: Int?
     var edadSegundos: Int? { measuredAt.map { max(0, Int(-$0.timeIntervalSinceNow)) } ?? fallbackAge }
@@ -429,10 +426,10 @@ func leer() -> Lectura {
         let cuota = p["cuota"] as? [String: Any] ?? [:]
         let hayNumero = (cuota["estado"] as? String) == "ok"
         func aVentana(_ v: [String: Any]) -> Ventana? {
-            guard let pct = v["porcentaje"] as? Int else { return nil }
+            guard let pct = v["porcentaje"] as? Double, pct.isFinite else { return nil }
             return Ventana(clave: v["clave"] as? String ?? "?",
                     alcance: v["alcance"] as? String,
-                    porcentaje: pct,
+                    porcentaje: Int(min(100, max(0, pct)).rounded()),
                     severidad: v["severidad"] as? String ?? "normal",
                     activa: v["activa"] as? Bool ?? false,
                     reinicia: fecha(v["reinicia"]),
@@ -498,6 +495,7 @@ func leer() -> Lectura {
             frase: cuota["frase"] as? String,
             mostrar: mostrar, historia: historia,
             frena: una("frena"), sesion: una("sesion"), semanal: una("semanal"),
+            barraAlternativa: una("barraAlternativa"),
             measuredAt: fecha(cuota["medidoEn"]), fallbackAge: cuota["edadSegundos"] as? Int,
             proyeccion: proy,
             presupuesto: pre,
@@ -1788,20 +1786,17 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for p in perfiles {
                 let visibles = p.mostrar.filter { $0.current(at: now) }
                 if p.hayNumero, p.frena != nil {
-                    // La edad de lo que se DIBUJA —la sesión y la semanal—, no la
-                    // de la cuenta: con la statusline encima, la cuenta puede ser
-                    // de recién y una de las dos venir de una lectura de ayer.
-                    let viejo = [p.sesion, p.semanal].compactMap { $0?.edad(p.edadSegundos) }
-                        .max().map { $0 >= VIEJO_SEGUNDOS } ?? ((p.edadSegundos ?? 0) >= VIEJO_SEGUNDOS)
                     let ses = p.sesion
                     let sem = p.semanal
+                    let enBarra = [p.barraAlternativa, ses, sem].compactMap { $0 }.first { $0.current(at: now) }
+                    let viejo = (enBarra?.edad(p.edadSegundos) ?? 0) >= VIEJO_SEGUNDOS
 
                     piezas.append(Trozo(
                         nombre: corto(p.nombre), producto: p.producto,
                         marca: ProviderAtlas.shared?.provider(p) ?? (p.producto == "opencode" ? p.providerID ?? p.nombre : p.producto),
                         sesion: ses?.vencida == true ? nil : ses?.porcentaje,
                         semanal: sem?.vencida == true ? nil : sem?.porcentaje,
-                        viejo: viejo,
+                        enBarra: enBarra, viejo: viejo,
                         perfil: p.nombre,
                         reiniciaSesion: ses?.reinicia,
                         reiniciaSemanal: sem?.reinicia,
@@ -1986,7 +1981,7 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         image.isTemplate = true
         image.accessibilityDescription = pieces.isEmpty ? "Quartermaster, no current readings" : pieces.map { t in
             guard let used = t.availableUsed else { return "\(t.nombre), no current reading" }
-            return "\(t.nombre), \(100 - used)% remaining" + (t.viejo ? ", stale reading" : "")
+            return "\(t.nombre), \(t.enBarra.map(etiquetaDe) ?? "Quota") \(100 - used)% remaining" + (t.viejo ? ", stale reading" : "")
         }.joined(separator: ", ")
         return image
     }

@@ -2202,6 +2202,8 @@ function IconoGeneral($datos) {
   if ($null -ne $v) {
     foreach ($p in $datos.perfiles) {
       if ($p.perfil -ne $lider.perfil -or ((Campo $lider 'producto') -and $p.producto -ne $lider.producto)) { continue }
+      $alternativa = Campo $p.cuota 'barraAlternativa'
+      if ($null -ne $alternativa) { $v = $alternativa }
       return (IconoCuenta $p (Disponible $v) (NivelDe $v.porcentaje ([bool](Campo $v 'preocupa'))))
     }
   }
@@ -3156,29 +3158,22 @@ function ModeloPaneles($datos, [bool]$avisar) {
     $peor = $cuota.frena
     $proy = $p.proyeccion
     $chocas = [bool]($proy -and $proy.estado -eq 'sube' -and $proy.chocasAntesDelReinicio)
-    # El «~» va pegado al número de la sesión, así que es la edad de la sesión
-    # y no la de la cuenta: con la statusline encima, la cuenta puede ser de
-    # recién y la sesión venir de una lectura de ayer.
-    $viejo = if ((EdadDe $cuota.sesion $cuota) -gt $VIEJO_SEGUNDOS) { '~' } else { '' }
-
-    # El medidor es la ventana CORTA, que es la que frena ahora: la sesión o, si
-    # el plan no tiene —Codex Pro, medido el 2026-09-27: `sesion: null` y sólo
-    # `weekly_all`—, la semanal. Sin eso la cuenta quedaba con la pista vacía,
-    # como si no tuviera cuota. El resto —la semanal y cuánto va del
-    # presupuesto de hoy— se va al tooltip entero: en un cuadrado de 16 px no
-    # tiene dónde ir, y en el panel está completo.
     $ses = $cuota.sesion
     $sem = $cuota.semanal
-    $corta = if ($null -ne $ses) { $ses } else { $sem }
+    $alternativa = Campo $cuota 'barraAlternativa'
+    $corta = if ($null -ne $alternativa) { $alternativa } elseif ($null -ne $ses) { $ses } else { $sem }
     $diario = PctDiario $p.presupuesto
     $nivelCorta = if ($null -ne $corta) {
       NivelDe ([int]$corta.porcentaje) `
         ([bool]($corta.preocupa -or ($chocas -and $null -ne $peor -and $corta.clave -eq $peor.clave)))
     } else { 'ok' }
     $partes = @($nombre)
-    foreach ($v in @($ses, $sem)) {
+    foreach ($v in @($alternativa, $ses, $sem)) {
       $remaining = Disponible $v
-      if ($null -ne $remaining) { $partes += ('{0} {1}{2:g}% left' -f (EtiquetaDe $v), $viejo, $remaining) }
+      if ($null -eq $remaining) { continue }
+      $viejo = if ((EdadDe $v $cuota) -gt $VIEJO_SEGUNDOS) { '~' } else { '' }
+      $linea = '{0} {1}{2:g}% left' -f (EtiquetaDe $v), $viejo, $remaining
+      if ($partes -notcontains $linea) { $partes += $linea }
     }
     $tira += @{
       clave = $nombre

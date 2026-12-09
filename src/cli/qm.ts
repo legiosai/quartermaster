@@ -24,6 +24,7 @@ import { anotar, claveBarra, muestras, type Lectura } from '../adapters/historia
 import { proyectar, VENTANA_AJUSTE_MS, type Proyeccion } from '../core/proyeccion.ts';
 import { frasePresupuesto, presupuestoDiario, type Presupuesto } from '../core/presupuesto.ts';
 import { consultarCuota } from '../adapters/cuota.ts';
+import { semanalAlAgotarFable } from '../adapters/utilizacion.ts';
 import {
   codexEnCache,
   codexEnDisco,
@@ -1321,6 +1322,7 @@ function comoJson(filas: readonly FilaPerfil[], o: Opciones): unknown {
               frena: ventanaJson0(peor(paraMostrar(f.cuota.ventanas))),
               sesion: ventanaJson0(sesion(paraMostrar(f.cuota.ventanas))),
               semanal: ventanaJson0(semanal(paraMostrar(f.cuota.ventanas))),
+              barraAlternativa: f.producto === 'claude' ? ventanaJson0(semanalAlAgotarFable(f.cuota.ventanas)) : null,
               // La serie de la barra que frena, para que se pueda DIBUJAR el
               // ritmo en vez de sólo afirmarlo. «100 % en 21m» pide creerle a
               // un número sin nada atrás; la curva se mira y se entiende sola,

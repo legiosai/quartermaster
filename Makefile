@@ -359,7 +359,7 @@ gate-dibujo-rojo:  ## los doce rojos: la cabecera (sin frenaPrimero y encabezada
 	  echo "✓ el gate falla en rojo con el reloj pelado, sin guardia contra el salto de NTP"; \
 	fi
 	@cp bin/qm-indicator .indicador.gate
-	@python3 -c "from pathlib import Path;p=Path('bin/qm-indicator');p.write_text(p.read_text().replace('corta = ses or sem','corta = ses'))"
+	@python3 -c "from pathlib import Path;p=Path('bin/qm-indicator');p.write_text(p.read_text().replace('or ses or sem','or ses'))"
 	@if python3 scripts/gate-corta.py >/dev/null 2>&1; then \
 	  mv .indicador.gate bin/qm-indicator; \
 	  echo "✗ el gate NO falló con la barra leyendo la sesión a secas. Es el bug que el cambio vino a arreglar: una cuenta de Codex Pro, sin sesión de 5 h, quedaba sin número ni medidor."; exit 1; \

@@ -241,6 +241,7 @@ When it worked:
   "frena":     { … } | null,   // the one that stops you FIRST
   "sesion":    { … } | null,
   "semanal":   { … } | null,
+  "barraAlternativa": { … } | null,  // preferred window for a compact meter
   "historia":  [ … ]    // recent samples of the bar that stops you
 }
 ```
@@ -268,6 +269,8 @@ It did not always. `peor()` and `paraMostrar()` were once copied into Python,
 JavaScript and Swift at the same time, which means three answers the day someone
 edits one. So: **if your renderer needs to reimplement a rule, that is a bug in
 the CLI, not something to copy.** Open an issue and the field will be emitted.
+
+Since 0.1.31, compact meters use `barraAlternativa` when present. A current Fable weekly limit at 100% selects the current account-wide weekly window, including its own reset time. A missing or null field keeps the usual meter selection.
 
 Each window:
 

@@ -66,6 +66,11 @@ def main() -> int:
     if qmi._numero_de(b) != "73":
         fallas.append(f"sin sesión, el número tiene que ser la semanal (73 % disponible) y es {qmi._numero_de(b)!r}")
 
+    con_sesion["cuota"]["barraAlternativa"] = ventana("weekly_all", "weekly", 91)
+    alternativa = qmi.piezas_de({"perfiles": [con_sesion]})[0]
+    if qmi._numero_de(alternativa) != "9":
+        fallas.append("GNOME: la barra no usa la semanal general que eligió qm")
+
     # Y que el medidor tenga algo adentro: la misma cuenta dibujada sin ninguna
     # ventana es la pista vacía, y la de 27 % tiene que pintar más que eso.
     vacia = dict(b, corta=None, libre=None)
@@ -76,13 +81,13 @@ def main() -> int:
             fallas.append("sin sesión, el medidor quedó vacío: la semanal no llegó al dibujo")
 
     swift = (RAIZ / "bin/qm-barra.swift").read_text(encoding="utf-8")
-    if "var corta: Int? { sesion ?? semanal }" not in swift:
+    if "[p.barraAlternativa, ses, sem]" not in swift:
         fallas.append("bin/qm-barra.swift: la ventana corta ya no cae en la semanal sin sesión")
     elif "barra(xb, t.sesion" in swift or "let s = t.sesion" in swift:
         fallas.append("bin/qm-barra.swift: el medidor o el número volvieron a leer la sesión a secas")
 
     tray = (RAIZ / "bin/qm-tray.ps1").read_text(encoding="utf-8")
-    if "$corta = if ($null -ne $ses) { $ses } else { $sem }" not in tray:
+    if "$corta = if ($null -ne $alternativa) { $alternativa } elseif ($null -ne $ses) { $ses } else { $sem }" not in tray:
         fallas.append("bin/qm-tray.ps1: la ventana corta ya no cae en la semanal sin sesión")
 
     if fallas:
