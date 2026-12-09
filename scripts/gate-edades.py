@@ -98,7 +98,7 @@ def main() -> int:
         fallas.append("bin/qm-barra.swift: no lee `medidoEn` de cada ventana")
     if '"Read \\(duracion(e)) ago"' not in swift:
         fallas.append("bin/qm-barra.swift: el pie de la barra no dice su edad propia")
-    if "$0?.edad(p.edadSegundos)" not in swift:
+    if "enBarra?.edad(p.edadSegundos)" not in swift:
         fallas.append("bin/qm-barra.swift: el «viejo» del item volvió a ser la edad de la cuenta")
 
     tray = (RAIZ / "bin/qm-tray.ps1").read_text(encoding="utf-8")
@@ -115,7 +115,7 @@ def main() -> int:
         fallas.append("bin/qm-tray.ps1: la cabecera no dice la edad propia de la barra que encabeza")
     if "$v.PSObject.Properties['medidoEn']" not in tray:
         fallas.append("bin/qm-tray.ps1: lee `medidoEn` sin preguntar si está (StrictMode revienta con un qm viejo)")
-    if "EdadDe $cuota.sesion $cuota" not in tray:
+    if "EdadDe $v $cuota" not in tray:
         fallas.append("bin/qm-tray.ps1: el «~» de la sesión volvió a ser la edad de la cuenta")
 
     tablero = (RAIZ / "src/render/dashboard/dashboard.js").read_text(encoding="utf-8")

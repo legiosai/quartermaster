@@ -15,6 +15,13 @@ out unless they changed what you see.
 
 ---
 
+## v0.1.31 — 2026-12-09
+
+### Changed
+
+- The English dashboard shows profiles side by side with remaining quota, reset times and measured local usage. Missing and expired readings have their own labels.
+- The macOS menu, Windows tray and Linux panels use monochrome provider icons beside their quota meters. When Fable runs out, the meter shows the account’s overall weekly quota if a current reading is available. The dashboard keeps both windows visible.
+
 ## v0.1.30 — 2026-11-17
 
 ### Changed

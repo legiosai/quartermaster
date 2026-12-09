@@ -33,7 +33,23 @@
 // (`limit_dollars` es null en planes de suscripción). Se puede decir «vas 75 %»
 // y «se reinicia tal día», no «te quedan N tokens».
 
-import type { VentanaCuota } from '../core/tipos.ts';
+import { vencida, type VentanaCuota } from '../core/tipos.ts';
+
+function esSemanalGeneral(v: VentanaCuota): boolean {
+  return v.alcance === null && ['weekly_all', 'seven_day', 'weekly'].includes(v.clave);
+}
+
+function esSemanalFable(v: VentanaCuota): boolean {
+  if (v.clave === 'seven_day_fable' || v.clave === 'weekly_fable') return true;
+  const semanal = v.grupo === 'weekly' || /^(weekly|seven_day)(?:_|$)/.test(v.clave);
+  return semanal && /(?:^|[ ._-])fable(?:$|[ ._-])/i.test(v.alcance ?? '');
+}
+
+/** The compact meter can show capacity shared by other models after Fable runs out. */
+export function semanalAlAgotarFable(ventanas: readonly VentanaCuota[], ahora = Date.now()): VentanaCuota | null {
+  if (!ventanas.some((v) => esSemanalFable(v) && v.porcentaje >= 100 && !vencida(v, ahora))) return null;
+  return ventanas.find((v) => esSemanalGeneral(v) && !vencida(v, ahora)) ?? null;
+}
 
 /** Un instante ISO, o epoch en segundos o milisegundos. null si no se entiende. */
 export function aFecha(v: unknown): Date | null {
@@ -151,10 +167,14 @@ export function parsearUtilizacion(cuerpo: unknown): VentanaCuota[] {
   // veces hace dudar del resto de la tabla.
   const cubiertoSesion = ventanas.some((v) => v.grupo === 'session');
   const cubiertoSemanal = ventanas.some((v) => v.grupo === 'weekly');
+  const cubiertoGeneral = ventanas.some(esSemanalGeneral);
+  const cubiertoFable = ventanas.some(esSemanalFable);
   for (const [clave, valor] of Object.entries(raiz)) {
     if (NO_SON_BARRAS.has(clave)) continue;
     if (clave === 'five_hour' && cubiertoSesion) continue;
-    if (clave.startsWith('seven_day') && cubiertoSemanal) continue;
+    if (clave === 'seven_day' && cubiertoGeneral) continue;
+    if (clave === 'seven_day_fable' && cubiertoFable) continue;
+    if (clave.startsWith('seven_day_') && clave !== 'seven_day_fable' && cubiertoSemanal) continue;
     const v = deBarra(clave, valor);
     if (v) ventanas.push(v);
   }

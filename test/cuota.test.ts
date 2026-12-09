@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parsearUtilizacion, aFecha } from '../src/adapters/utilizacion.ts';
+import { parsearUtilizacion, aFecha, semanalAlAgotarFable } from '../src/adapters/utilizacion.ts';
 import { frase, peor, paraMostrar, nombreVentana, esPreocupante, vencida, type ResultadoCuota } from '../src/core/tipos.ts';
 import { anchoVisible, duracion, reinicio, relleno, tenue } from '../src/render/barras.ts';
 
@@ -241,6 +241,36 @@ const ventana = (extra: Record<string, unknown> = {}) => ({
   alcance: null,
   grupo: 'weekly',
   ...extra,
+});
+
+test('Fable agotado muestra la cuota semanal general con su propio reinicio', () => {
+  const ahora = Date.UTC(2026, 11, 9);
+  const general = ventana({ porcentaje: 91, reinicia: new Date(ahora + 2000) });
+  const fable = { ...general, clave: 'weekly_scoped', alcance: 'Fable', porcentaje: 100, reinicia: new Date(ahora + 1000) };
+  const corta = { ...general, clave: 'session', grupo: 'session', porcentaje: 15 };
+  assert.equal(semanalAlAgotarFable([fable, corta, general], ahora), general);
+  assert.equal(semanalAlAgotarFable([general, { ...fable, porcentaje: 99 }], ahora), null);
+  assert.equal(semanalAlAgotarFable([general, { ...fable, alcance: 'Sonnet' }], ahora), null);
+  assert.equal(semanalAlAgotarFable([general, fable], ahora + 1000), null);
+  assert.equal(semanalAlAgotarFable([{ ...general, reinicia: new Date(ahora) }, fable], ahora), null);
+  assert.equal(semanalAlAgotarFable([corta, fable], ahora), null);
+  const sinGasto = { ...general, porcentaje: 0 };
+  assert.equal(semanalAlAgotarFable([sinGasto, fable], ahora), sinGasto);
+});
+
+test('la semanal general y Fable también llegan con nombres antiguos y datos mixtos', () => {
+  const general = { utilization: 64 };
+  const fable = { utilization: 100 };
+  const limite = { kind: 'weekly_scoped', group: 'weekly', scope: { model: { id: 'claude-fable-5' } }, percent: 100 };
+  for (const payload of [
+    { seven_day: general, seven_day_fable: fable },
+    { limits: [limite], seven_day: general, seven_day_fable: fable },
+    { limits: [{ kind: 'weekly_all', group: 'weekly', percent: 64 }], seven_day: general, seven_day_fable: fable },
+  ]) {
+    const ventanas = parsearUtilizacion(payload);
+    assert.equal(ventanas.length, 2);
+    assert.equal(semanalAlAgotarFable(ventanas)?.porcentaje, 64);
+  }
 });
 
 test('una ventana cuyo reinicio ya pasó está vencida', () => {

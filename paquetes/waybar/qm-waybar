@@ -94,7 +94,7 @@ const named = p => mark(p) + escape(nombreCorto(p.perfil));
 const chosen = estado.frenaPrimero;
 const leader = chosen && profiles.find(p => p.perfil === chosen.perfil && (!chosen.producto || chosen.producto === p.producto));
 function compact(p) {
-  const v = p.cuota.sesion ?? p.cuota.semanal ?? p.cuota.frena;
+  const v = p.cuota.barraAlternativa ?? p.cuota.sesion ?? p.cuota.semanal ?? p.cuota.frena;
   const n = remaining(v);
   const meter = n == null ? '—' : n === 0 ? '▯' : '▁▂▃▄▅▆▇█'[Math.ceil(n * 8 / 100) - 1];
   return escape(nombreCorto(p.perfil)) + ' ' + mark(p) + meter + (n == null ? '' : ' ' + n + '%');
@@ -104,6 +104,7 @@ const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'
 const tooltip = profiles.map(p => {
   const q = p.cuota;
   const lines = ['<b>' + named(p) + '</b> · ' + escape(p.producto)];
+  if (q.barraAlternativa) lines.push('Meter · ' + escape(label(q.barraAlternativa)));
   const windows = q.ventanas ?? q.mostrar ?? [];
   if (!windows.length) lines.push(escape(q.frase || 'No quota reading'));
   for (const w of windows) {
@@ -115,7 +116,8 @@ const tooltip = profiles.map(p => {
   if (p.relevancia?.dormida) lines.push('Inactive' + (p.relevancia.porque?.length ? ' · ' + escape(p.relevancia.porque.join(' · ')) : ''));
   return lines.join('\n');
 }).join('\n\n');
-const available = remaining(leader?.cuota.frena);
+const governing = leader?.cuota.barraAlternativa ?? leader?.cuota.frena;
+const available = remaining(governing);
 const used = available == null ? 0 : 100 - available;
-const clase = available == null ? 'sin-datos' : used >= 90 ? 'critico' : used >= 75 || leader.cuota.frena.preocupa ? 'aviso' : 'bien';
+const clase = available == null ? 'sin-datos' : used >= 90 ? 'critico' : used >= 75 || governing?.preocupa ? 'aviso' : 'bien';
 process.stdout.write(JSON.stringify({text, tooltip, class:clase, percentage:used}) + '\n');
