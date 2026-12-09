@@ -236,14 +236,21 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:
-          path: artefactos
+          name: linux
+          path: artefactos/linux
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows
+          path: artefactos/windows
       - name: juntar y listar
         id: juntar
         run: |
           mkdir -p publicar
-          find artefactos -type f -exec cp {} publicar/ \;
-          cat publicar/SHA256-*.txt > publicar/SHA256SUMS.txt
-          rm -f publicar/SHA256-linux.txt publicar/SHA256-windows.txt
+          cp artefactos/linux/*.deb artefactos/linux/*.shell-extension.zip publicar/
+          cp artefactos/windows/*-setup.exe artefactos/windows/*-win.zip publicar/
+          cat artefactos/linux/SHA256-linux.txt artefactos/windows/SHA256-windows.txt \
+            | tr -d '\r' > publicar/SHA256SUMS.txt
+          (cd publicar && sha256sum --strict --check SHA256SUMS.txt)
           ls -la publicar
           {
             echo 'notas<<FIN'
