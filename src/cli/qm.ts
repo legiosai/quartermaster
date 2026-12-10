@@ -19,7 +19,7 @@ import { ofrecerBarra } from '../adapters/barra.ts';
 import { correrDesglose } from './desglose.ts';
 import { descubrirPerfiles, planParaMostrar } from '../core/perfiles.ts';
 import { estadoCredencial } from '../adapters/credenciales.ts';
-import { consumoDesde, transcripciones, ultimaActividad } from '../adapters/transcripciones.ts';
+import { consumoEnVentanas, transcripciones, ultimaActividad } from '../adapters/transcripciones.ts';
 import { anotar, claveBarra, muestras, type Lectura } from '../adapters/historial.ts';
 import { proyectar, VENTANA_AJUSTE_MS, type Proyeccion } from '../core/proyeccion.ts';
 import { frasePresupuesto, presupuestoDiario, type Presupuesto } from '../core/presupuesto.ts';
@@ -30,7 +30,8 @@ import {
   codexEnDisco,
   modoCodex,
   consultarCodex,
-  consumoCodex,
+  consumoCodexEnVentanas,
+  type ConsumoCodex,
   duenoCodex,
   hayCodex,
   DIRECTORIO_CODEX,
@@ -81,6 +82,7 @@ import {
   sinNombre,
   totalTokens,
   vencida as vencidaVentana,
+  type Consumo,
   type Perfil,
   type ResultadoCuota,
   type VentanaCuota,
@@ -451,10 +453,13 @@ async function filaCodex(o: Opciones): Promise<FilaPerfil | null> {
 
   // El piso que pide SOUL: aunque el app-server se caiga y el disco no traiga
   // barras, los rollouts siguen teniendo cuántos tokens gastaste.
-  const local = o.breve
-    ? null
-    : consumoCodex(new Date(Date.now() - o.dias * 24 * 3600_000));
-  const ventana = o.breve ? null : consumoCodex(new Date(Date.now() - o.ventanaH * 3600_000));
+  // Las dos ventanas en una sola pasada: ver consumoCodexEnVentanas().
+  const [local, ventana] = o.breve
+    ? [null, null]
+    : (consumoCodexEnVentanas([
+        new Date(Date.now() - o.dias * 24 * 3600_000),
+        new Date(Date.now() - o.ventanaH * 3600_000),
+      ]) as [ConsumoCodex, ConsumoCodex]);
 
   return {
     producto: 'codex',
@@ -807,8 +812,8 @@ async function medir(o: Opciones): Promise<FilaPerfil[]> {
         };
       }
 
-      const c = await consumoDesde(perfil, desde);
-      const v = await consumoDesde(perfil, desdeVentana);
+      // Las dos ventanas en una sola pasada: ver consumoEnVentanas().
+      const [c, v] = consumoEnVentanas(perfil, [desde, desdeVentana]) as [Consumo, Consumo];
 
       return {
         producto: 'claude',

@@ -78,6 +78,15 @@ VIGIA_PLAZO_US = 4 * SEGUNDOS_SONDEO * 1_000_000
 MINIMO_RED = 60
 # Coalescer escrituras: Claude Code reescribe .claude.json varias veces seguidas.
 DEBOUNCE_MS = 1500
+# Piso entre dos relecturas disparadas por un .claude.json que cambió. «Leer el
+# disco es gratis» resultó no serlo: `qm --json` lee las transcripciones de
+# todos los perfiles, y Claude Code reescribe su .claude.json cada pocos
+# segundos POR SESIÓN. Medido el 2026-12-10 con seis sesiones abiertas: siempre
+# había un `qm --json` corriendo —17 s de CPU cada uno, uno atrás del otro—, un
+# núcleo entero todo el día, y el lazo de GTK bloqueado adentro de cada lectura.
+# Con 30 s, a 1,6 puntos por minuto, el número llega con 0,8 puntos de atraso
+# como mucho. El sondeo, el calentado y el botón de actualizar no pasan por acá.
+RELECTURA_MINIMA_US = 30 * 1_000_000
 UMBRALES = (80, 95)
 
 # El directorio que comparten este proceso y la extensión de GNOME Shell.
@@ -2664,6 +2673,13 @@ def leer_qm(qm: str) -> dict | str:
     SEGUNDOS_SONDEO —300— y los redibujos por evento van con DEBOUNCE_MS, que
     junta las ráfagas. Un 0,8 % de ciclo a cambio de que el panel no mienta por
     omisión.
+
+    Esa cuenta estaba mal por las dos puntas, y se vio el 2026-12-10: con 8,5 GB
+    de transcripciones la lectura costaba 17 s, no 2,3, y los eventos no eran
+    ráfagas sueltas sino un chorro — seis sesiones reescribiendo su
+    .claude.json—, así que no era un 0,8 % sino un núcleo entero sin parar. La
+    lectura bajó a una pasada sobre los bytes (`consumoEnVentanas` en el CLI) y
+    los eventos tienen piso: RELECTURA_MINIMA_US.
     """
     try:
         r = subprocess.run(
@@ -2724,6 +2740,9 @@ class Indicador:
         self.avisos = Avisos()
         self.previos = Previos()
         self.pendiente: int | None = None
+        # Cuándo terminó la última lectura de qm, en tiempo monotónico: el
+        # piso de RELECTURA_MINIMA_US se mide desde acá.
+        self._ultima_lectura: int | None = None
         self.pedido_pendiente: int | None = None
         self.reinicio_pendiente: int | None = None
         self.apertura_pendiente: int | None = None
@@ -3015,11 +3034,23 @@ class Indicador:
             Gio.FileMonitorEvent.RENAMED,
         ):
             return
-        # Claude Code reescribe el archivo varias veces seguidas; una sola
-        # relectura al final alcanza.
+        # Claude Code reescribe el archivo varias veces seguidas, y con varias
+        # sesiones abiertas no para nunca. Si ya hay una relectura agendada, se
+        # la deja como está: va a leer lo que haya en el disco cuando corra,
+        # este cambio incluido. Antes cada evento la reiniciaba, que con una
+        # ráfaga continua la corre para siempre; y sin piso, en cuanto una
+        # terminaba arrancaba la siguiente (ver RELECTURA_MINIMA_US).
+        #
+        # Así, una ráfaga da UNA lectura DEBOUNCE_MS después de empezar, y si
+        # sigue, la próxima llega al cumplirse el piso: nunca más de una cada
+        # 30 s, y ningún cambio espera más que eso.
         if self.pendiente is not None:
-            GLib.source_remove(self.pendiente)
-        self.pendiente = GLib.timeout_add(DEBOUNCE_MS, self.disparar)
+            return
+        espera_ms = DEBOUNCE_MS
+        if self._ultima_lectura is not None:
+            falta_ms = (self._ultima_lectura + RELECTURA_MINIMA_US - GLib.get_monotonic_time()) // 1000
+            espera_ms = max(espera_ms, int(falta_ms))
+        self.pendiente = GLib.timeout_add(espera_ms, self.disparar)
 
     # Calentado -------------------------------------------------------------
     # `qm --json` lee del disco y no habla con nadie, que es lo que lo hace
@@ -3330,6 +3361,9 @@ class Indicador:
     # Dibujo ----------------------------------------------------------------
     def refrescar(self) -> bool:
         datos = self.leer()
+        # Al TERMINAR de leer: el piso es tiempo de descanso entre lecturas, no
+        # entre arranques, que con una lectura lenta no dejaría ninguno.
+        self._ultima_lectura = GLib.get_monotonic_time()
         # `leer_qm` devuelve una FRASE cuando no pudo: se muestra en el menú y
         # hasta acá no quedaba escrita en ningún lado. Si qm falla a las tres de
         # la mañana, mañana no hay forma de saber por qué.

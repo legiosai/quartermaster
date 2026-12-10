@@ -7,8 +7,7 @@
 // deduplica por requestId porque una sesión reanudada o bifurcada reescribe
 // los mismos requests en un archivo nuevo, y contarlos dos veces infla todo.
 
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { createInterface } from 'node:readline';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { CONSUMO_VACIO, type Consumo, type Perfil } from '../core/tipos.ts';
 import type { Compactacion, Registros, Uso } from '../core/desglose.ts';
@@ -105,20 +104,50 @@ export function transcripciones(perfil: Perfil): string[] {
  * cuando una sesión reanudada reescribe sus records en un archivo nuevo.
  */
 export async function consumoDesde(perfil: Perfil, desde: Date): Promise<Consumo> {
-  const acc = nuevoAcumulador();
-  const vistos = new Set<string>();
-  const corte = desde.getTime();
+  return consumoEnVentanas(perfil, [desde])[0] ?? CONSUMO_VACIO;
+}
+
+/** La única marca que importa para sumar: las demás líneas no se decodifican. */
+const MARCAS_CONSUMO = ['"usage"'];
+
+/**
+ * `consumoDesde()` para varias ventanas a la vez, en UNA pasada por el disco.
+ *
+ * Antes eran dos llamadas —7 d y 5 h— y cada una leía con `readline`, que
+ * decodifica cada byte del archivo antes de poder preguntar si la línea sirve.
+ * Los archivos de las últimas 5 h, que son los más grandes porque son los que
+ * se están escribiendo, se leían dos veces. Medido el 2026-12-10 sobre 8,5 GB
+ * de transcripciones (tres perfiles más Codex): `qm --json` tardaba 13,8 s, y
+ * 10 de esos segundos eran este bucle. El indicador de GNOME lo corría cada vez
+ * que Claude Code reescribía un .claude.json, así que con seis sesiones
+ * abiertas había siempre uno corriendo: un núcleo entero, todo el día.
+ *
+ * Ahora la búsqueda se hace sobre los bytes con `lineasCon()`, como ya hacía
+ * `usosDesde()`, y cada línea se parsea una sola vez para todas las ventanas.
+ *
+ * El resultado es el mismo que llamar una vez por ventana, y no por casualidad:
+ * cada ventana tiene su propio set de deduplicación (la regla de arriba, por
+ * llamada), su propio filtro por mtime, y los archivos se recorren en el mismo
+ * orden, así que la primera copia que gana es la misma.
+ */
+export function consumoEnVentanas(perfil: Perfil, desdes: readonly Date[]): Consumo[] {
+  const cortes = desdes.map((d) => d.getTime());
+  const accs = cortes.map(() => nuevoAcumulador());
+  const vistos = cortes.map(() => new Set<string>());
 
   for (const archivo of transcripciones(perfil)) {
-    // Si el archivo entero es más viejo que la ventana, no se abre.
+    // Si el archivo entero es más viejo que una ventana, para esa ventana no
+    // existe. Si es más viejo que todas, ni se abre.
+    let mtime: number;
     try {
-      if (statSync(archivo).mtimeMs < corte) continue;
+      mtime = statSync(archivo).mtimeMs;
     } catch {
       continue;
     }
-    const rl = createInterface({ input: createReadStream(archivo, 'utf8'), crlfDelay: Infinity });
-    for await (const linea of rl) {
-      if (linea.length === 0 || !linea.includes('"usage"')) continue;
+    const abiertas = cortes.map((corte) => mtime >= corte);
+    if (!abiertas.includes(true)) continue;
+
+    for (const linea of lineasCon(archivo, MARCAS_CONSUMO)) {
       let d: Record<string, any>;
       try {
         d = JSON.parse(linea);
@@ -130,38 +159,39 @@ export async function consumoDesde(perfil: Perfil, desde: Date): Promise<Consumo
       if (!uso) continue;
 
       const ts = typeof d['timestamp'] === 'string' ? new Date(d['timestamp']) : null;
-      if (!ts || Number.isNaN(ts.getTime()) || ts.getTime() < corte) continue;
+      if (!ts || Number.isNaN(ts.getTime())) continue;
+      const cuando = ts.getTime();
 
       const id = typeof d['requestId'] === 'string' ? d['requestId'] : null;
-      if (id) {
-        if (vistos.has(id)) continue;
-        vistos.add(id);
-      }
-
       const entrada = Number(uso['input_tokens'] ?? 0);
       const creacion = Number(uso['cache_creation_input_tokens'] ?? 0);
       const lectura = Number(uso['cache_read_input_tokens'] ?? 0);
       const salida = Number(uso['output_tokens'] ?? 0);
       const pensamiento = Number(uso['output_tokens_details']?.['thinking_tokens'] ?? 0);
-
-      acc.entrada += entrada;
-      acc.creacionCache += creacion;
-      acc.lecturaCache += lectura;
-      acc.salida += salida;
-      acc.pensamiento += pensamiento;
-      acc.requests += 1;
-
       const modelo = typeof d['message']?.['model'] === 'string' ? d['message']['model'] : 'desconocido';
       const total = entrada + creacion + lectura + salida;
-      acc.porModelo.set(modelo, (acc.porModelo.get(modelo) ?? 0) + total);
 
-      if (!acc.primero || ts < acc.primero) acc.primero = ts;
-      if (!acc.ultimo || ts > acc.ultimo) acc.ultimo = ts;
+      for (let i = 0; i < cortes.length; i++) {
+        if (!abiertas[i] || cuando < cortes[i]!) continue;
+        if (id) {
+          if (vistos[i]!.has(id)) continue;
+          vistos[i]!.add(id);
+        }
+        const acc = accs[i]!;
+        acc.entrada += entrada;
+        acc.creacionCache += creacion;
+        acc.lecturaCache += lectura;
+        acc.salida += salida;
+        acc.pensamiento += pensamiento;
+        acc.requests += 1;
+        acc.porModelo.set(modelo, (acc.porModelo.get(modelo) ?? 0) + total);
+        if (!acc.primero || ts < acc.primero) acc.primero = ts;
+        if (!acc.ultimo || ts > acc.ultimo) acc.ultimo = ts;
+      }
     }
   }
 
-  if (acc.requests === 0) return CONSUMO_VACIO;
-  return acc;
+  return accs.map((acc) => (acc.requests === 0 ? CONSUMO_VACIO : acc));
 }
 
 // ─── el desglose ──────────────────────────────────────────────────────────

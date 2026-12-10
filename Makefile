@@ -175,7 +175,7 @@ gate-lazo:  ## que el calentado no pueda dejar de ocurrir en silencio
 	@python3 scripts/gate-lazo.py
 
 .PHONY: gate-lazo-rojo
-gate-lazo-rojo:  ## el rojo de gate-lazo: la bandera pegada que no anotaba nada
+gate-lazo-rojo:  ## los dos rojos de gate-lazo: la bandera pegada que no anotaba nada, y el chorro de lecturas sin piso
 	@cp bin/qm-indicator .qm-indicator.gate
 	@# El `is not None` de 0.1.13: con la bandera pegada y sin instante, el
 	@# caso caía al else y rearmaba para siempre sin escribir una línea.
@@ -184,8 +184,16 @@ gate-lazo-rojo:  ## el rojo de gate-lazo: la bandera pegada que no anotaba nada
 	  mv .qm-indicator.gate bin/qm-indicator; \
 	  echo "✗ gate-lazo NO falló con la bandera pegada que no anota nada"; exit 1; \
 	fi
+	@cp .qm-indicator.gate bin/qm-indicator
+	@# El piso en 0: cada .claude.json reescrito dispara un `qm --json` atrás
+	@# del otro, que es el núcleo entero del 2026-12-10.
+	@sed -i 's|^RELECTURA_MINIMA_US = 30 \* 1_000_000$$|RELECTURA_MINIMA_US = 0|' bin/qm-indicator
+	@if ! grep -q '^RELECTURA_MINIMA_US = 0$$' bin/qm-indicator || python3 scripts/gate-lazo.py >/dev/null 2>&1; then \
+	  mv .qm-indicator.gate bin/qm-indicator; \
+	  echo "✗ gate-lazo NO falló con el piso de relectura en 0"; exit 1; \
+	fi
 	@mv .qm-indicator.gate bin/qm-indicator
-	@echo "✓ gate-lazo falla en rojo con el silencio de 0.1.13 de vuelta"
+	@echo "✓ gate-lazo falla en rojo con el silencio de 0.1.13 y con el chorro de lecturas de vuelta"
 
 .PHONY: gate-presupuesto
 gate-presupuesto:  ## que las cinco frases de presupuesto digan los mismos números
