@@ -1952,11 +1952,12 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
         medidor(xb, t["libre"], TEMA.etiqueta if t["libre"] is not None else None)
         n = _numero_de(t)
         if n is not None:
-            # El número es la ventana corta, así que lleva SU estado. Se tiñe
-            # recién cuando aprieta: si se pintara siempre, el color dejaría de
-            # querer decir algo.
-            nivel = nivel_de(t["corta"], t["corta_alerta"])
-            color = TEMA.nivel(nivel) if nivel in ("aviso", "critico") else TEMA.etiqueta
+            # El número es la ventana corta, así que lleva SU estado, siempre:
+            # verde, amarillo desde el 60 % usado, naranja desde el 80 % y rojo
+            # desde el 95 % —la misma escala que las barras del panel—. Antes
+            # quedaba blanco hasta el naranja, y un vistazo a la barra no
+            # distinguía una cuenta holgada de una que ya iba por la mitad.
+            color = TEMA.nivel(nivel_de(t["corta"], t["corta_alerta"]))
             alto_n = pluma.alto(n, CUERPO_NUMERO, Pango.Weight.MEDIUM, tabular=True)
             pluma.escribir(xb + ANCHO_MEDIDOR + AIRE_NUMERO, (ALTO_ITEM - alto_n) / 2,
                            n, CUERPO_NUMERO, color, Pango.Weight.MEDIUM, tabular=True)
