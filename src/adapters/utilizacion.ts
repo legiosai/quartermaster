@@ -33,7 +33,7 @@
 // (`limit_dollars` es null en planes de suscripción). Se puede decir «vas 75 %»
 // y «se reinicia tal día», no «te quedan N tokens».
 
-import { vencida, type VentanaCuota } from '../core/tipos.ts';
+import { paraMostrar, sesion, vencida, type VentanaCuota } from '../core/tipos.ts';
 
 function esSemanalGeneral(v: VentanaCuota): boolean {
   return v.alcance === null && ['weekly_all', 'seven_day', 'weekly'].includes(v.clave);
@@ -49,6 +49,25 @@ function esSemanalFable(v: VentanaCuota): boolean {
 export function semanalAlAgotarFable(ventanas: readonly VentanaCuota[], ahora = Date.now()): VentanaCuota | null {
   if (!ventanas.some((v) => esSemanalFable(v) && v.porcentaje >= 100 && !vencida(v, ahora))) return null;
   return ventanas.find((v) => esSemanalGeneral(v) && !vencida(v, ahora)) ?? null;
+}
+
+/**
+ * La ventana que el medidor de la barra dibuja EN LUGAR de la sesión, o null.
+ *
+ * Con una sesión de 5 h vigente, la barra muestra la sesión y nada la tapa: es
+ * la que contesta «¿puedo seguir ahora?», y es la única que se mueve mientras
+ * mirás la barra. En 0.1.31 la semanal general le ganaba apenas se agotaba
+ * Fable, y una cuenta con la sesión al 58 % se leía en la barra como «23»: el
+ * número de otra pregunta. La semanal sigue en el panel, en su columna.
+ *
+ * Sin sesión vigente —un plan que no la tiene, o una que ya se reinició y cuyo
+ * número real no se sabe— la barra cae en la semanal, y ahí sí importa cuál:
+ * con Fable agotado, la general, que es la que todavía te deja trabajar.
+ */
+export function alternativaDeLaBarra(ventanas: readonly VentanaCuota[], ahora = Date.now()): VentanaCuota | null {
+  const ses = sesion(paraMostrar(ventanas));
+  if (ses !== null && !vencida(ses, ahora)) return null;
+  return semanalAlAgotarFable(ventanas, ahora);
 }
 
 /** Un instante ISO, o epoch en segundos o milisegundos. null si no se entiende. */

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parsearUtilizacion, aFecha, semanalAlAgotarFable } from '../src/adapters/utilizacion.ts';
+import { parsearUtilizacion, aFecha, semanalAlAgotarFable, alternativaDeLaBarra } from '../src/adapters/utilizacion.ts';
 import { frase, peor, paraMostrar, nombreVentana, esPreocupante, vencida, type ResultadoCuota } from '../src/core/tipos.ts';
 import { anchoVisible, duracion, reinicio, relleno, tenue } from '../src/render/barras.ts';
 
@@ -256,6 +256,22 @@ test('Fable agotado muestra la cuota semanal general con su propio reinicio', ()
   assert.equal(semanalAlAgotarFable([corta, fable], ahora), null);
   const sinGasto = { ...general, porcentaje: 0 };
   assert.equal(semanalAlAgotarFable([sinGasto, fable], ahora), sinGasto);
+});
+
+test('con sesión vigente la barra muestra la sesión aunque Fable esté agotado', () => {
+  const ahora = Date.UTC(2026, 11, 10);
+  const general = ventana({ porcentaje: 77, reinicia: new Date(ahora + 2000) });
+  const fable = { ...general, clave: 'weekly_scoped', alcance: 'Fable', porcentaje: 100 };
+  const ses = { ...general, clave: 'session', grupo: 'session', porcentaje: 42 };
+  // La cuenta del 2026-12-10: sesión al 42 %, Fable agotado. La barra decía la
+  // semanal general (23 libre) en vez de la sesión (58 libre).
+  assert.equal(alternativaDeLaBarra([ses, general, fable], ahora), null);
+  // Sesión ya reiniciada: su número real no se sabe, la barra cae en la semanal
+  // y con Fable agotado tiene que ser la general.
+  assert.equal(alternativaDeLaBarra([{ ...ses, reinicia: new Date(ahora) }, general, fable], ahora), general);
+  // Plan sin sesión: igual que antes.
+  assert.equal(alternativaDeLaBarra([general, fable], ahora), general);
+  assert.equal(alternativaDeLaBarra([general, { ...fable, porcentaje: 99 }], ahora), null);
 });
 
 test('la semanal general y Fable también llegan con nombres antiguos y datos mixtos', () => {
