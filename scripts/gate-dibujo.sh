@@ -110,7 +110,11 @@ fallas = []
 ancho, alto, pintados = medir(sys.argv[1])
 if ancho != 360:
     fallas.append(f"el panel salió de {ancho} px de ancho y tiene que ser 360")
-if not 600 <= alto <= 2400:
+# El piso era 600 cuando cada cuenta era una tarjeta con aire alrededor. Con
+# las filas pegadas como en el menú de macOS, y las cuentas sin número juntas
+# en un renglón al pie, este fixture sale de 493 px; sin una de sus tres filas
+# con número baja a 366. 400 sigue cazando la fila que falta.
+if not 400 <= alto <= 2400:
     fallas.append(f"el panel salió de {alto} px de alto, fuera de lo razonable")
 if pintados < ancho * alto // 2:
     fallas.append(f"el panel está casi vacío: {pintados} píxeles con algo")

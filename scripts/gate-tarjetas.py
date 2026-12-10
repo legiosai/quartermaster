@@ -68,8 +68,20 @@ def cabecera_correcta(m) -> bool:
     """
     datos = m.leer_desde("test/fixtures/panel.json")
     cabecera, filas = m.modelo_panel(datos)
-    esperadas = {(v["clave"], v.get("alcance")) for p in datos["perfiles"] for v in p["cuota"].get("ventanas", [])}
-    if cabecera is None or {(v["clave"], v.get("alcance")) for v in cabecera.columnas} != esperadas or len(filas) != len(datos["perfiles"]):
+    # Desde que el resumen es como el menú de macOS, una cuenta va con fila
+    # propia si tiene número y está despierta, y las demás se nombran en el
+    # renglón del pie. Lo que no puede pasar es que una no esté en NINGUNO de
+    # los dos lados, ni que falte la columna de una ventana de las que tienen
+    # fila: esconder sin decir es el monitor que no avisa.
+    con_fila = [p for p in datos["perfiles"] if m.en_resumen(p)]
+    esperadas = {(v["clave"], v.get("alcance")) for p in con_fila for v in p["cuota"].get("ventanas", [])}
+    dibujadas = [f.perfil.get("perfil") for f in filas if getattr(f, "perfil", None) is not None]
+    nombradas = [p.get("perfil") for f in filas for p in getattr(f, "perfiles", [])]
+    todas = [p.get("perfil") for p in datos["perfiles"]]
+    if (cabecera is None
+            or {(v["clave"], v.get("alcance")) for v in cabecera.columnas} != esperadas
+            or sorted(dibujadas + nombradas) != sorted(todas)
+            or dibujadas != [p.get("perfil") for p in con_fila]):
         print("GATE ROJO: faltan perfiles o ventanas en el tablero", file=sys.stderr)
         return False
     cabecera, _ = m.modelo_panel(dict(datos, _detalles=True))

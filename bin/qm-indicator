@@ -1777,10 +1777,18 @@ def modelo_minimalista(datos: dict):
 ALTO_ITEM = 22
 ALTO_MEDIDOR = 15
 ANCHO_MEDIDOR = 3
-ENTRE_GRUPOS = 5
-LADO_GLIFO = 9
-AIRE_GLIFO = 2
-AIRE_NUMERO = 3
+ENTRE_GRUPOS = 7
+# La marca del proveedor, del tamaño de la de macOS (medidores(): 14, o 12 con
+# más de cinco cuentas). Estaba en 9 y a escala 1 —una pantalla de 1366×768,
+# que es donde se miró— la marca de Claude y la de OpenAI quedaban en una mancha
+# gris: tienen rayos y lazos de un píxel, y a 9 px no entran.
+LADO_GLIFO = 14
+LADO_GLIFO_APRETADO = 12
+AIRE_GLIFO = 3
+AIRE_NUMERO = 4
+# El número, del cuerpo del reloj de la barra y no de una nota al pie: a 10 px
+# al lado de un reloj de 14,7 px se leía como letra chica.
+CUERPO_NUMERO = 12
 # La proporción que separa «imagen ancha» de «ícono cuadrado», con un margen
 # para no quedar justo en el filo.
 PROPORCION_ANCHA = 1.6
@@ -1891,12 +1899,13 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
     superficie = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
     pluma = Pluma(cairo.Context(superficie), FAMILIA)
 
+    lado = LADO_GLIFO if len(piezas) <= 5 else LADO_GLIFO_APRETADO
     anchos = []
     for t in piezas:
         n = _numero_de(t)
-        ancho = LADO_GLIFO + AIRE_GLIFO + ANCHO_MEDIDOR
+        ancho = lado + AIRE_GLIFO + ANCHO_MEDIDOR
         if n is not None:
-            ancho += AIRE_NUMERO + math.ceil(pluma.ancho(n, 10, Pango.Weight.MEDIUM, tabular=True))
+            ancho += AIRE_NUMERO + math.ceil(pluma.ancho(n, CUERPO_NUMERO, Pango.Weight.MEDIUM, tabular=True))
         anchos.append(ancho)
     # Un par de píxeles al final: sin eso el último dígito termina exactamente
     # en el borde de la imagen y el antialias se lo come.
@@ -1930,12 +1939,12 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
     for i, t in enumerate(piezas):
         marca = t.get("marca") or t["producto"]
         if marca in MARCAS["marks"] and ATLAS is not None:
-            glifo_producto(cr, marca, None, x, (ALTO_ITEM - LADO_GLIFO) / 2, LADO_GLIFO)
+            glifo_producto(cr, marca, None, x, (ALTO_ITEM - lado) / 2, lado)
         else:
             label = marca[:2].upper()
             alto = pluma.alto(label, 9, Pango.Weight.MEDIUM)
             pluma.escribir(x, (ALTO_ITEM - alto) / 2, label, 9, TEMA.etiqueta, Pango.Weight.MEDIUM)
-        xb = x + LADO_GLIFO + AIRE_GLIFO
+        xb = x + lado + AIRE_GLIFO
         # El medidor es la ventana CORTA: la que te frena AHORA, la única que se
         # mueve dentro del rato que estás mirando la barra. Con sesión de 5 h es
         # la sesión —la semanal se mueve dos píxeles por día y a media semana
@@ -1948,9 +1957,9 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
             # querer decir algo.
             nivel = nivel_de(t["corta"], t["corta_alerta"])
             color = TEMA.nivel(nivel) if nivel in ("aviso", "critico") else TEMA.etiqueta
-            alto_n = pluma.alto(n, 10, Pango.Weight.MEDIUM, tabular=True)
+            alto_n = pluma.alto(n, CUERPO_NUMERO, Pango.Weight.MEDIUM, tabular=True)
             pluma.escribir(xb + ANCHO_MEDIDOR + AIRE_NUMERO, (ALTO_ITEM - alto_n) / 2,
-                           n, 10, color, Pango.Weight.MEDIUM, tabular=True)
+                           n, CUERPO_NUMERO, color, Pango.Weight.MEDIUM, tabular=True)
         x += anchos[i] + ENTRE_GRUPOS
 
     superficie.write_to_png(destino)
@@ -2002,12 +2011,21 @@ class VistaCuotas:
         self.bloques = max(1, math.ceil(len(columnas) / 3))
         self.con_titulos = len(columnas) > 3
         self.valores = {(w.get("clave"), w.get("alcance")): w for w in ventanas_de(perfil)} if perfil else {}
-        self.vieja = any((edad_de(w, perfil["cuota"]) or 0) >= VIEJO_SEGUNDOS for w in self.valores.values()) if perfil else False
-        self.linea = (34 if self.chica else 40) + (13 if self.vieja else 0) + (15 if self.con_titulos else 0)
+        # El renglón del «hace tanto» se reserva sólo si una ventana VIGENTE es
+        # vieja, como en macOS (`$0.current(at: now) && edad >= VIEJO`). Contando
+        # también las vencidas —una sesión que ya se reinició tiene la edad de
+        # la última lectura, horas— cada cuenta con un «—» cargaba un renglón en
+        # blanco abajo, y el panel se veía con agujeros entre cuenta y cuenta.
+        self.vieja = any(disponible(w) is not None and (edad_de(w, perfil["cuota"]) or 0) >= VIEJO_SEGUNDOS
+                         for w in self.valores.values()) if perfil else False
+        self.linea = (34 if self.chica else 36) + (13 if self.vieja else 0) + (14 if self.con_titulos else 0)
         self.alto = (51 if self.con_titulos else 69) if perfil is None else (
             (24 if self.con_titulos else 0) + self.linea * self.bloques if self.valores else 43 if self.chica else 49)
-        self.alto += 0 if self.chica else 4
+        self.alto += 0 if self.chica else 3
         self.empty = False
+        # Las filas van pegadas, separadas por la raya y no por aire: es una
+        # tabla, como el menú de macOS, y no una pila de tarjetas.
+        self.entre = 0
 
     def medir(self, _pluma):
         return self.alto
@@ -2018,29 +2036,31 @@ class VistaCuotas:
         ident = min(112, ancho * .30)
         n = min(3, max(1, len(self.columnas)))
         col = (ancho - 2*margen - (0 if self.con_titulos else ident)) / n
-        def text(x, y, s, size=11, quiet=False, right=None, bound=None, bold=False):
+        def text(x, y, s, size=11, quiet=False, right=None, bound=None, bold=False, peso=None):
+            if peso is None:
+                peso = Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL
             pluma.escribir(x, arriba+y, s, size, TEMA.secundario if quiet else TEMA.etiqueta,
-                           Pango.Weight.SEMIBOLD if bold else Pango.Weight.NORMAL,
-                           derecha=right, ancho=bound, elipsis=True, tabular=True)
+                           peso, derecha=right, ancho=bound, elipsis=True, tabular=True)
         def rule(y):
             _color(cr, TEMA.pista)
             cr.rectangle(margen, arriba+y, ancho-2*margen, 1)
             cr.fill()
         if p is None:
             glifo_producto(cr, "quartermaster", None, margen, arriba+6, 18)
-            text(margen+23, 4, "quartermaster", 15, bold=True)
+            text(margen+23, 5, "quartermaster", 14, bold=True)
             rule(29)
             text(margen, 34, "Quota remaining", 10, True)
-            text(0, 34, f"Resets in {datetime.now().astimezone():%Z}", 9, True, right=ancho-margen)
+            text(0, 35, f"Resets in {zona_horaria()}", 9, True, right=ancho-margen)
             if not self.con_titulos:
                 text(margen, 52, "No profiles found" if self.empty else "Profile", 10, True)
                 for i,v in enumerate(self.columnas):
                     text(0, 52, rotulo(v), 10, True, right=margen+ident+(i+1)*col, bound=col-2)
             return arriba + self.alto
         rule(0)
-        glifo_producto(cr, marca_de(p), None, margen, arriba+7, 15)
+        glifo_producto(cr, marca_de(p), None, margen, arriba + (5 if self.con_titulos else 9), 16)
         nombre = corto(p.get("perfil", "?"))
-        text(margen+20, 6, nombre, 12, bound=(ident-20 if self.valores and not self.con_titulos else ancho-2*margen-20), bold=True)
+        text(margen+22, 4 if self.con_titulos else 8, nombre, 12,
+             bound=(ident-22 if self.valores and not self.con_titulos else ancho-2*margen-22), peso=Pango.Weight.MEDIUM)
         if not self.valores:
             q = p.get("cuota") or {}
             estado = "Inactive" if (p.get("relevancia") or {}).get("dormida") else "No reading"
@@ -2054,7 +2074,13 @@ class VistaCuotas:
                 y += 14
             w = self.valores.get((v.get("clave"), v.get("alcance")))
             pct = disponible(w)
-            text(0, y, "—" if pct is None else f"{pct:g}%", 13, right=right, bound=col-3, bold=True)
+            if pct is None:
+                # Sin número la raya va apagada y en el cuerpo de abajo, como en
+                # macOS: en negrita y en blanco competía con los porcentajes de
+                # al lado, y un «—» no es lo que hay que leer primero.
+                text(0, y + 1, "—", 12, True, right=right, bound=col-3)
+            else:
+                text(0, y, f"{pct:g}%", 13, right=right, bound=col-3, peso=Pango.Weight.MEDIUM)
             reset = (cuando_local(w.get("reinicia")) or "Time unknown") if pct is not None else ("Expired" if w else "")
             text(0, y+16, reset, 9, True, right=right, bound=col-3)
             edad = edad_de(w, p["cuota"]) if w else None
@@ -2063,16 +2089,92 @@ class VistaCuotas:
         return arriba + self.alto
 
 
+def en_resumen(p) -> bool:
+    """Si la cuenta va con fila propia en el resumen: con número y despierta.
+    Es `inOverview` de bin/qm-barra.swift."""
+    if (p.get("relevancia") or {}).get("dormida"):
+        return False
+    return (p.get("cuota") or {}).get("estado") == "ok" and bool(ventanas_de(p))
+
+
+def zona_horaria() -> str:
+    """El nombre corto de la zona de los reinicios.
+
+    `%Z` de Python da «-03» en Argentina, porque tzdata no le pone abreviatura:
+    en el encabezado se leía «Resets in -03». macOS dice «ART» en ese caso, y
+    acá se hace lo mismo con el nombre IANA, que sale de TZ o de /etc/localtime.
+    """
+    iana = os.environ.get("TZ", "").lstrip(":")
+    if not iana:
+        try:
+            iana = os.path.realpath("/etc/localtime").split("zoneinfo/", 1)[1]
+        except (OSError, IndexError):
+            iana = ""
+    if "Argentina" in iana or iana == "America/Buenos_Aires":
+        return "ART"
+    return datetime.now().astimezone().strftime("%Z")
+
+
+class VistaOtras:
+    """Las cuentas sin fila en el resumen, en un renglón: cuántas y cuáles.
+
+    Es el «2 without a reading · 1 inactive» del menú de macOS. Allá es un
+    submenú; acá el panel es una imagen y no tiene submenús, así que abajo van
+    los nombres. Esconderlas sin decirlo sería volver al monitor que no avisa.
+    """
+
+    entre = 0
+
+    def __init__(self, ancho, perfiles) -> None:
+        self.ancho = ancho
+        dormidas = [p for p in perfiles if (p.get("relevancia") or {}).get("dormida")]
+        sin_numero = [p for p in perfiles if p not in dormidas]
+        partes = []
+        if sin_numero:
+            partes.append(f"{len(sin_numero)} without a reading")
+        if dormidas:
+            partes.append(f"{len(dormidas)} inactive")
+        self.titulo = " · ".join(partes)
+        self.perfiles = sin_numero + dormidas
+        self.nombres = " · ".join(corto(p.get("perfil") or "?") for p in self.perfiles)
+        self.alto = 46
+
+    def medir(self, _pluma):
+        return self.alto
+
+    def pintar(self, cr, pluma, arriba):
+        margen = 12
+        _color(cr, TEMA.pista)
+        cr.rectangle(margen, arriba, self.ancho - 2 * margen, 1)
+        cr.fill()
+        pluma.escribir(margen, arriba + 8, self.titulo, 11, TEMA.secundario,
+                       ancho=self.ancho - 2 * margen, elipsis=True)
+        pluma.escribir(margen, arriba + 25, self.nombres, 10, TEMA.terciario,
+                       ancho=self.ancho - 2 * margen, elipsis=True)
+        return arriba + self.alto
+
+
 def modelo_panel(datos):
     if not isinstance(datos, dict):
         return None, []
     if not datos.get("_detalles"):
         perfiles = datos.get("perfiles") or []
-        columnas = columnas_de(perfiles)
+        # Como el menú de macOS (`inOverview`): una fila por cuenta con número y
+        # despierta; las demás, contadas en un renglón al pie. Antes cada una
+        # tenía su fila entera con la frase recortada a la mitad —en la máquina
+        # donde se miró, tres de seis filas decían «Inactive · no stored quota
+        # for this profile — set `qm --statusline` as…»—. La frase entera sigue
+        # a un click, en «Toggle profile details».
+        activos = [p for p in perfiles if en_resumen(p)]
+        otros = [p for p in perfiles if not en_resumen(p)]
+        columnas = columnas_de(activos)
         ancho = ancho_de(datos)
         header = VistaCuotas(ancho, columnas)
         header.empty = not perfiles
-        return header, [VistaCuotas(ancho, columnas, p) for p in perfiles]
+        vistas = [VistaCuotas(ancho, columnas, p) for p in activos]
+        if otros:
+            vistas.append(VistaOtras(ancho, otros))
+        return header, vistas
     if es_minimalista(datos):
         return modelo_minimalista(datos)
     perfiles = datos.get("perfiles", [])
@@ -2109,9 +2211,9 @@ def medir_panel(datos, pie: bool = False) -> int:
         return int(alto + sum(v.medir(pluma) for v in vistas) + MARGEN)
     alto = cabecera.alto if cabecera else MARGEN
     for v in vistas:
-        alto += v.medir(pluma) + ENTRE_TARJETAS
+        alto += v.medir(pluma) + getattr(v, "entre", ENTRE_TARJETAS)
     if vistas:
-        alto -= ENTRE_TARJETAS
+        alto -= getattr(vistas[-1], "entre", ENTRE_TARJETAS)
     return int(alto + MARGEN + (ALTO_PIE_LECTURA if pie else 0))
 
 
@@ -2129,7 +2231,7 @@ def dibujar_panel(cr, datos, alto: float, proxima: float | None = None) -> None:
             y = v.pintar(cr, pluma, y)
         return
     for v in vistas:
-        y = v.pintar(cr, pluma, y) + ENTRE_TARJETAS
+        y = v.pintar(cr, pluma, y) + getattr(v, "entre", ENTRE_TARJETAS)
     if proxima is not None:
         # Cada cuenta dice de cuándo es su número; esto dice cuándo deja de
         # serlo. Es la otra mitad de la misma pregunta.
