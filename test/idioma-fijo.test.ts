@@ -93,3 +93,25 @@ test('waybar dibuja sus rótulos en el idioma que llega en el JSON', () => {
   assert.equal(qm(env, ['--fijar-idioma=es']).status, 0);
   assert.equal(waybar(env).text, 'Sin perfiles');
 });
+
+test('waybar con un qm de antes de --idioma-defecto: pide como antes y no se rompe', () => {
+  const { env } = casaVacia();
+  // Un qm viejo: rechaza --idioma-defecto por stdout con código 2, como 0.1.31,
+  // y para el resto es el qm de verdad.
+  const dir = mkdtempSync(join(tmpdir(), 'qm-viejo-'));
+  const viejo = join(dir, 'qm');
+  writeFileSync(viejo, `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args.some((a) => a.startsWith('--idioma-defecto'))) {
+  process.stdout.write('opción desconocida: ' + args.find((a) => a.startsWith('--idioma-defecto')) + '\\n');
+  process.exit(2);
+}
+const r = require('node:child_process').spawnSync(${JSON.stringify(join(RAIZ, 'bin', 'qm'))}, args, { stdio: 'inherit' });
+process.exit(r.status ?? 1);
+`, { mode: 0o755 });
+  const r = correr(env, [join(RAIZ, 'paquetes', 'waybar', 'qm-waybar'), '--qm', viejo]);
+  assert.equal(r.status, 0, r.stderr);
+  const salida = JSON.parse(r.stdout) as { text: string; class: string };
+  assert.notEqual(salida.text, 'qm ?', 'no tiene que quedar en error');
+  assert.equal(salida.text, 'No profiles');
+});

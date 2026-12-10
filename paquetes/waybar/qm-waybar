@@ -42,15 +42,34 @@ function morirCon(texto, detalle) {
 let idioma = process.env.QM_IDIOMA === 'es' ? 'es' : 'en';
 const tr = (es, en) => (idioma === 'es' ? es : en);
 
+// --breve no lee transcripciones: tarda milisegundos, que es lo que hace falta
+// en algo que se redibuja cada minuto. --idioma-defecto=en: inglés salvo que el
+// usuario haya fijado otro (qm --fijar-idioma=, QM_IDIOMA).
+const correrQm = (extra) => execFileSync(QM, ['--json', '--breve', extra], {
+  encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'pipe'],
+});
+
 let crudo;
 try {
-  // --breve no lee transcripciones: tarda milisegundos, que es lo que hace
-  // falta en algo que se redibuja cada minuto. --idioma-defecto=en: inglés
-  // salvo que el usuario haya fijado otro (qm --fijar-idioma=, QM_IDIOMA).
-  crudo = execFileSync(QM, ['--json', '--breve', '--idioma-defecto=en'], { encoding: 'utf8', maxBuffer: 8 << 20 });
+  crudo = correrQm('--idioma-defecto=en');
 } catch (e) {
-  const detalle = (e.stderr || e.message || '').toString().trim().split('\n')[0];
-  morirCon('qm ?', detalle || tr('No se pudo correr qm', 'Could not run qm'));
+  // Este archivo se copia a mano y no viaja con qm: puede tocarle un qm de
+  // antes de --idioma-defecto, que la rechaza. Ahí se pide como antes, en
+  // inglés, en vez de dejar la barra en «qm ?». El aviso de opción
+  // desconocida sale por stdout, no por stderr: se miran los dos.
+  let error = e;
+  if ((String(e.stderr ?? '') + String(e.stdout ?? '')).includes('--idioma-defecto')) {
+    try {
+      crudo = correrQm('--idioma=en');
+      error = null;
+    } catch (e2) {
+      error = e2;
+    }
+  }
+  if (error) {
+    const detalle = (error.stderr || error.message || '').toString().trim().split('\n')[0];
+    morirCon('qm ?', detalle || tr('No se pudo correr qm', 'Could not run qm'));
+  }
 }
 
 let estado;
