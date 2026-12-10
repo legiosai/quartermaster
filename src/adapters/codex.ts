@@ -215,19 +215,15 @@ function ultimoConCampo(
   campo: string,
   valido: (v: Record<string, unknown>) => boolean = () => true,
 ): { evento: Record<string, unknown> | null; veces: number } {
-  let texto: string;
-  try {
-    texto = readFileSync(ruta, 'utf8');
-  } catch {
-    return { evento: null, veces: 0 };
-  }
+  // La marca se busca sobre los BYTES (`lineasCon`), no sobre el archivo ya
+  // decodificado: antes se leía entero con readFileSync y se partía, que
+  // convierte en string cada byte de un rollout de cientos de megas para
+  // quedarse con unas pocas líneas. Un archivo que no se puede abrir no
+  // produce líneas, que es lo mismo que devolvía el `catch` de antes.
   const marca = `"${campo}"`;
   let evento: Record<string, unknown> | null = null;
   let veces = 0;
-  for (const linea of texto.split('\n')) {
-    // El chequeo de string primero: parsear cada línea de 138 archivos cuesta,
-    // y la enorme mayoría no tiene nada que ver.
-    if (!linea.includes(marca)) continue;
+  for (const linea of lineasCon(ruta, [marca])) {
     try {
       const d = JSON.parse(linea) as Record<string, unknown>;
       const p = (d['payload'] as Record<string, unknown>) ?? d;
@@ -317,20 +313,53 @@ function normalizar(rl: Record<string, unknown>): Record<string, unknown> {
  * sesión: sumar los `last_token_usage` contaría cada turno además de estar ya
  * incluido en el acumulado.
  */
-export function consumoCodex(desde: Date): { tokens: number; requests: number; archivos: number } {
-  let tokens = 0;
-  let requests = 0;
-  const archivos = rollouts(desde);
-  for (const ruta of archivos) {
+export function consumoCodex(desde: Date): ConsumoCodex {
+  return consumoCodexEnVentanas([desde])[0] ?? { tokens: 0, requests: 0, archivos: 0 };
+}
+
+export interface ConsumoCodex {
+  tokens: number;
+  requests: number;
+  archivos: number;
+}
+
+/**
+ * `consumoCodex()` para varias ventanas, leyendo cada rollout UNA vez.
+ *
+ * `qm --json` pide 7 d y 5 h, y eran dos llamadas: los rollouts de las últimas
+ * 5 h —los que se están escribiendo, los más grandes— se leían dos veces. Una
+ * ventana incluye un archivo si su mtime cae adentro, igual que `rollouts()`
+ * con su `desde`, así que el resultado es el mismo que llamar una vez por
+ * ventana.
+ */
+export function consumoCodexEnVentanas(desdes: readonly Date[]): ConsumoCodex[] {
+  const cortes = desdes.map((d) => d.getTime());
+  const salida = cortes.map((): ConsumoCodex => ({ tokens: 0, requests: 0, archivos: 0 }));
+  if (cortes.length === 0) return salida;
+  for (const ruta of rollouts(new Date(Math.min(...cortes)))) {
+    let mtime: number;
+    try {
+      mtime = statSync(ruta).mtimeMs;
+    } catch {
+      continue;
+    }
+    const abiertas = cortes.map((corte) => mtime >= corte);
+    abiertas.forEach((si, i) => {
+      if (si) salida[i]!.archivos += 1;
+    });
     const { evento, veces } = ultimoConCampo(ruta, 'info', (i) => i['total_token_usage'] !== undefined);
     const info = evento?.['info'] as Record<string, unknown> | undefined;
     const total = info?.['total_token_usage'] as Record<string, unknown> | undefined;
     if (total === undefined) continue;
     const n = (k: string): number => (typeof total[k] === 'number' ? (total[k] as number) : 0);
-    tokens += n('input_tokens') + n('cache_write_input_tokens') + n('output_tokens');
-    requests += veces;
+    const tokens = n('input_tokens') + n('cache_write_input_tokens') + n('output_tokens');
+    abiertas.forEach((si, i) => {
+      if (!si) return;
+      salida[i]!.tokens += tokens;
+      salida[i]!.requests += veces;
+    });
   }
-  return { tokens, requests, archivos: archivos.length };
+  return salida;
 }
 
 /**

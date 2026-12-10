@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { consumoDesde, transcripciones } from '../src/adapters/transcripciones.ts';
+import { consumoDesde, consumoEnVentanas, transcripciones } from '../src/adapters/transcripciones.ts';
 import type { Perfil } from '../src/core/tipos.ts';
 
 // Estos tests leen las frases en castellano. El idioma sale del locale, y el
@@ -230,6 +230,64 @@ describe('transcripciones · el consumo', () => {
       const c = await consumoDesde(perfil, hace(HORA));
       assert.equal(c.porModelo.get('claude-opus-5'), 200);
       assert.equal(c.porModelo.get('claude-haiku-4-5'), 5);
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
+    }
+  });
+});
+
+// `qm --json` pide 7 d y 5 h en UNA pasada (consumoEnVentanas), porque dos
+// llamadas leían dos veces los archivos más grandes. La promesa es que eso no
+// cambia ningún número: cada ventana tiene que dar exactamente lo mismo que si
+// se la hubiera pedido sola. Si las ventanas compartieran el set de
+// deduplicación, un request ya contado en la de 7 d faltaría en la de 5 h.
+describe('transcripciones · varias ventanas en una pasada', () => {
+  test('cada ventana da lo mismo que pedida sola', async () => {
+    const { perfil, raiz, proyecto } = perfilDePrueba();
+    try {
+      const repetido = registro({ cuando: hace(10 * MINUTO), requestId: 'r1', entrada: 100, salida: 10 });
+      escribir(proyecto, 'sesion.jsonl', [
+        repetido,
+        registro({ cuando: hace(3 * HORA), requestId: 'r2', entrada: 200, modelo: 'claude-haiku-4-5' }),
+        registro({ cuando: hace(48 * HORA), requestId: 'r3', entrada: 300 }),
+      ]);
+      // La sesión reanudada: la copia del mismo request más uno propio.
+      escribir(proyecto, 'sesion-reanudada.jsonl', [
+        repetido,
+        registro({ cuando: hace(30 * MINUTO), requestId: 'r4', entrada: 40 }),
+      ]);
+      // Un archivo con el mtime de hace 6 h y un record de hace 20 min (un
+      // reloj corrido, un archivo copiado): el filtro por mtime es por
+      // ventana, así que entra en la de 7 d y en la de 5 h no.
+      const viejo = escribir(proyecto, 'tocado.jsonl', [
+        registro({ cuando: hace(20 * MINUTO), requestId: 'r5', entrada: 5000 }),
+      ]);
+      utimesSync(viejo, hace(6 * HORA), hace(6 * HORA));
+
+      const desdes = [hace(7 * 24 * HORA), hace(5 * HORA), hace(HORA)];
+      const juntas = consumoEnVentanas(perfil, desdes);
+      const solas = await Promise.all(desdes.map((d) => consumoDesde(perfil, d)));
+      assert.deepEqual(juntas, solas);
+
+      assert.equal(juntas[0]!.requests, 5, '7 d: r1 una sola vez, r2, r3, r4 y r5');
+      assert.equal(juntas[0]!.entrada, 5640);
+      assert.equal(juntas[1]!.requests, 3, '5 h: r1, r2 y r4; r5 queda afuera por el mtime');
+      assert.equal(juntas[1]!.entrada, 340);
+      assert.equal(juntas[2]!.requests, 2, '1 h: r1 y r4');
+      assert.equal(juntas[2]!.entrada, 140);
+    } finally {
+      rmSync(raiz, { recursive: true, force: true });
+    }
+  });
+
+  test('una ventana sin nada da el consumo vacío, aunque otra tenga', () => {
+    const { perfil, raiz, proyecto } = perfilDePrueba();
+    try {
+      escribir(proyecto, 'a.jsonl', [registro({ cuando: hace(3 * HORA), requestId: 'r1', entrada: 9 })]);
+      const [ancha, angosta] = consumoEnVentanas(perfil, [hace(5 * HORA), hace(HORA)]);
+      assert.equal(ancha!.requests, 1);
+      assert.equal(angosta!.requests, 0);
+      assert.equal(angosta!.primero, null);
     } finally {
       rmSync(raiz, { recursive: true, force: true });
     }

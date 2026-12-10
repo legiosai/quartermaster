@@ -163,6 +163,52 @@ def sondeo_que_revienta(m, ind, _reloj):
     ind.devuelto = [m.Indicador._sondear(ind) for _ in range(3)]
 
 
+def chorro(m, ind, reloj):
+    """Seis sesiones reescribiendo su .claude.json: un evento cada 2 s, 20 min.
+
+    Es el caso del 2026-12-10. Cada evento reiniciaba el debounce, la lectura
+    arrancaba 1,5 s después, y en cuanto terminaba otro evento ya esperaba: un
+    `qm --json` atrás del otro, todo el día. Acá cada lectura tarda 2 s de
+    reloj falso, que es lo que tarda hoy; con la de 17 s de antes el gate
+    pasaría igual, porque lo que se mide es el piso entre lecturas.
+    """
+    temporizadores = {}
+    sig = [1000]
+
+    def timeout_add(ms, fn):
+        sig[0] += 1
+        temporizadores[sig[0]] = (reloj.ahora + ms * 1000, fn)
+        return sig[0]
+
+    def source_remove(idc):
+        temporizadores.pop(idc, None)
+        return True
+
+    reloj.timeout_add = timeout_add
+    reloj.source_remove = source_remove
+    ind.pendiente = None
+    ind._ultima_lectura = None
+    ind.lecturas = []
+
+    def refrescar():
+        # Lo mismo que hace el refrescar() de verdad con el reloj: lee, y anota
+        # cuándo TERMINÓ de leer.
+        ind.lecturas.append(reloj.ahora)
+        reloj.avanzar(2)
+        ind._ultima_lectura = reloj.get_monotonic_time()
+        return True
+
+    ind.refrescar = refrescar
+    evento = m.Gio.FileMonitorEvent.CHANGES_DONE_HINT
+    for _ in range(600):
+        m.Indicador.cambio(ind, None, None, None, evento)
+        reloj.avanzar(2)
+        for idc, (cuando, fn) in sorted(temporizadores.items()):
+            if cuando <= reloj.ahora:
+                temporizadores.pop(idc, None)
+                fn()
+
+
 def vigia_de_macos() -> list[str]:
     """El vigía de la barra de macOS, EJECUTADO.
 
@@ -343,6 +389,32 @@ def main() -> int:
     if not any(l.startswith("sondeo.reventó") for l in anotado):
         fallas.append("el sondeo se tragó la excepción sin anotarla")
 
+    # 6 · un chorro de eventos no puede tener a qm corriendo sin parar
+    m = cargar()
+    m.registrar = lambda evento, **d: None
+    reloj = RelojFalso()
+    m.GLib = reloj
+    ind = banco(m)
+    chorro(m, ind, reloj)
+    # El piso exigido va escrito acá y no se lee del indicador: si se leyera,
+    # bajar la constante a 0 dejaría al gate midiendo contra 0 y en verde.
+    piso = 30
+    if m.RELECTURA_MINIMA_US < piso * 1_000_000:
+        fallas.append(f"RELECTURA_MINIMA_US quedó en {m.RELECTURA_MINIMA_US / 1_000_000:.0f} s: "
+                      f"menos de {piso} s y un chorro de eventos vuelve a tener a qm corriendo sin parar")
+    lecturas = ind.lecturas
+    huecos = [(b - a) / 1_000_000 for a, b in zip(lecturas, lecturas[1:])]
+    if len(lecturas) < 2:
+        fallas.append(f"veinte minutos de eventos dieron {len(lecturas)} lectura(s): el piso "
+                      "no puede volverse un silencio")
+    elif min(huecos) < piso:
+        fallas.append(f"veinte minutos con un .claude.json reescribiéndose cada 2 s dieron "
+                      f"{len(lecturas)} lecturas de qm, con huecos de {min(huecos):.0f} s: el "
+                      f"piso es {piso:.0f} s. Es el núcleo entero del 2026-12-10")
+    elif max(huecos) > piso + 6:
+        fallas.append(f"con eventos cada 2 s hubo un hueco de {max(huecos):.0f} s sin leer: "
+                      f"el piso es {piso:.0f} s, no un techo para esperar de más")
+
     # 5 · el vigía de macOS, ejecutado donde haya swiftc
     exigidos = {x for x in os.environ.get("QM_GATE_EXIGE", "").split(",") if x}
     salteado = ""
@@ -386,7 +458,8 @@ def main() -> int:
             print(f"GATE ROJO: {f}", file=sys.stderr)
         return 1
     print("lazo: la bandera pegada se suelta y se anota, el vigía avisa una vez y rearma, "
-          "y el sondeo sobrevive a su propio error")
+          "el sondeo sobrevive a su propio error, y un chorro de eventos lee como mucho "
+          "una vez por piso")
     if salteado:
         print(salteado)
     return 0
