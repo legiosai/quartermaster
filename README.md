@@ -22,7 +22,7 @@ MIT
   <img alt="Legios" src="docs/legios-claro.svg" width="132" height="43">
 </picture></a>
 
-<img src="docs/img/barra.png" alt="The GNOME top bar with one meter per account" width="480">
+<img src="docs/img/barra.png" alt="The GNOME top bar with one meter and one number per account" width="480">
 
 </div>
 
@@ -398,8 +398,8 @@ put it under the notch or ran out of room.
 |---|---|
 | **Terminal** | `qm`, and `qm --breve` for a statusline — it skips transcripts, so it takes milliseconds |
 | **GNOME** | an item in the top bar, panel on the first click. Ships its own Shell extension, because the AppIndicator one eats the left click |
-| **macOS** | a monochrome provider icon beside each remaining-quota meter in the menu bar, with a profile-by-window overview |
-| **Windows** | the notification area, with the percentage drawn inside the icon like a battery meter |
+| **macOS** | a monochrome provider icon, a remaining-quota meter and the percentage left for each account in the menu bar, with a profile-by-window overview |
+| **Windows** | the notification area: one icon per account, with its remaining-quota meter and the percentage left |
 | **Browser** | `qm-web` — one local dashboard on `127.0.0.1` for all quota windows, resets and measured token and request totals |
 | **waybar** | [`paquetes/waybar/`](paquetes/waybar/) — for Hyprland, Sway and river |
 

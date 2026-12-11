@@ -2173,30 +2173,127 @@ function DibujarPieLectura([double]$falta) {
 }
 
 # ── los íconos de la bandeja ────────────────────────────────────────────
-# Nunca un número, y uno por cuenta.
+# Uno por cuenta: el medidor de su ventana corta y, al lado, cuánto le queda.
 #
-# Lo primero que se aprendió acá: la primera versión dibujaba el porcentaje
-# adentro del ícono, como los medidores de batería. Se renderizó a 16x16 —el
-# tamaño real de la bandeja a 96 dpi— y se miró: un dígito se lee, dos son una
-# mancha. Así que el número se va al tooltip y al menú, y el ícono hace de
-# MEDIDOR: la forma dice cuánto va y el color dice cuánto importa, y las dos
-# cosas sobreviven a 16 píxeles.
+# La barra de menú de macOS y la de GNOME muestran una TIRA —marca, medidor y
+# número, una vez por cuenta— y eso es lo que se viene a mirar. En un item de
+# bandeja las tres cosas no caben: es un cuadrado de 16x16 a 96 dpi y no tiene
+# etiqueta de texto. Así que la tira se reparte: un item por cuenta, y arriba de
+# todos el general, que dice lo de la máquina entera con la marca del proveedor
+# que frena primero — incluso cuando qm no contesta y es el único que queda.
 #
-# Lo segundo: la barra de menú de macOS no muestra UN medidor, muestra una
-# TIRA —glifo, medidor y número, una vez por cuenta— y eso es lo que se viene
-# a mirar. En un item de bandeja no cabe, porque no tiene etiqueta de texto y
-# es un cuadrado de 16x16. Así que la tira se reparte: un item por cuenta, con
-# el glifo de su producto y el medidor de su sesión, y el resto —la semanal y
-# lo que va del presupuesto de hoy— en el tooltip. Y arriba de todos, el general, que dice lo de la máquina entera
-# con la marca — incluso cuando qm no contesta y es el único que queda.
+# De las tres, el item de una cuenta lleva el medidor y el número. La primera
+# versión dibujaba el porcentaje adentro del ícono, junto con lo demás; a 16x16
+# un dígito se leía y dos eran una mancha, y el número se fue al tooltip y al
+# menú. Volvió con otra cuenta: ocupa el lugar que tenía la marca, y el ícono
+# se dibuja al tamaño EXACTO que pide la bandeja (LadoIcono) en vez de a 32 px
+# para que Windows lo achique, que es promediar trazos de un píxel. La marca de
+# la cuenta sigue en el general, en el tooltip y en el panel que abre el ícono;
+# una cuenta sin lectura la conserva, con la pista vacía y sin número, igual
+# que en las otras dos barras.
+#
+# No va un segundo item con el número al lado del de la marca. Windows
+# identifica cada item por (ejecutable + UID) y el UID lo reparte WinForms por
+# orden de creación —ver ModeloPaneles—, así que duplicar los items le mudaría
+# de cuenta a cada ícono que el usuario fijó en la barra arrastrándolo.
+#
+# El número va en la tinta de la barra —blanco sobre la oscura, negro sobre la
+# clara—, igual que en GNOME y en macOS. El color del nivel lo lleva el medidor.
 #
 # La pista es gris al 41 % de alfa a propósito: la barra de tareas puede ser
 # clara u oscura y el ícono no se entera, así que un gris translúcido es lo
 # único que se ve en las dos.
 
+# El lado de un ícono de bandeja en píxeles de pantalla: 16 a 96 dpi, 20 al
+# 125 %, 24 al 150 %, 32 al 200 %. El proceso se declara al tanto del DPI al
+# arrancar, así que SmallIconSize ya viene escalado. El modo captura lo fija
+# para dibujar la misma tira a varios tamaños.
+$script:LadoIconoFijo = 0
+function LadoIcono {
+  if ($script:LadoIconoFijo -gt 0) { return [int]$script:LadoIconoFijo }
+  try {
+    return [int][math]::Max(16, [System.Windows.Forms.SystemInformation]::SmallIconSize.Width)
+  } catch { return 32 }
+}
+
+# Las medidas de los dígitos en negrita, a 100 px de cuerpo, sacadas del TRAZO y
+# no de las métricas de la fuente: GDI+ no dice la altura de las cifras, y
+# centrar con el alto de línea las deja corridas hacia arriba. Los dígitos de
+# Segoe UI son tabulares —todos avanzan lo mismo—, así que con el avance, el
+# trazo de un cero y el alto de las diez cifras alcanza para cualquier número.
+#
+# Devuelve $null si no se pudo medir: quien llama dibuja entonces el ícono de
+# siempre, con la marca. Un ícono sin número es mejor que una bandeja muerta.
+$script:MedidasDigitos = $null
+$script:FamiliaDigitos = 'Segoe UI'
+function MedidasDigitos {
+  if ($null -ne $script:MedidasDigitos) { return $script:MedidasDigitos }
+  $familia = $null; $formato = $null
+  try {
+    try { $familia = New-Object System.Drawing.FontFamily($script:FamiliaDigitos) }
+    catch {
+      $script:FamiliaDigitos = [System.Drawing.FontFamily]::GenericSansSerif.Name
+      $familia = New-Object System.Drawing.FontFamily($script:FamiliaDigitos)
+    }
+    $formato = [System.Drawing.StringFormat]([System.Drawing.StringFormat]::GenericTypographic.Clone())
+    $negrita = [int][System.Drawing.FontStyle]::Bold
+    $cajas = @{}
+    foreach ($texto in @('0', '00', '0123456789')) {
+      $camino = New-Object System.Drawing.Drawing2D.GraphicsPath
+      try {
+        $camino.AddString($texto, $familia, $negrita, [float]100,
+                          (New-Object System.Drawing.PointF([float]0, [float]0)), $formato)
+        $cajas[$texto] = $camino.GetBounds()
+      } finally { $camino.Dispose() }
+    }
+    $m = @{
+      avance = [double]($cajas['00'].Width - $cajas['0'].Width)
+      tinta  = [double]$cajas['0'].Width
+      borde  = [double]$cajas['0'].X
+      arriba = [double]$cajas['0123456789'].Y
+      alto   = [double]$cajas['0123456789'].Height
+    }
+    if ($m.avance -le 0 -or $m.tinta -le 0 -or $m.alto -le 0) { return $null }
+    $script:MedidasDigitos = $m
+    return $m
+  } catch { return $null }
+  finally {
+    if ($formato) { $formato.Dispose() }
+    if ($familia) { $familia.Dispose() }
+  }
+}
+
+# El número del ícono, centrado en su caja. Las medidas van sobre 32, como el
+# resto del ícono: la escala del Graphics las lleva al lado real, y el ajuste a
+# la grilla se hace ahí, sobre los píxeles que se van a ver.
+#
+# Uno y dos dígitos se dibujan al mismo cuerpo —el que deja entrar dos— para
+# que el número no cambie de tamaño al pasar de 10 a 9.
+function NumeroDeIcono($g, $m, [string]$texto, [double]$x, [double]$y, [double]$w, [double]$h, $pincel) {
+  $n = $texto.Length
+  $s = [math]::Min($w / (([math]::Max(2, $n) - 1) * $m.avance + $m.tinta), $h / $m.alto)
+  $anchoTinta = ($n - 1) * $m.avance + $m.tinta
+  $ox = $x + ($w - $anchoTinta * $s) / 2 - $m.borde * $s
+  $oy = $y + ($h - $m.alto * $s) / 2 - $m.arriba * $s
+  $formato = [System.Drawing.StringFormat]([System.Drawing.StringFormat]::GenericTypographic.Clone())
+  $fuente = New-Object System.Drawing.Font($script:FamiliaDigitos, [float](100.0 * $s),
+    [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+  try {
+    # Antialias y no ClearType: sobre un fondo transparente ClearType deja un
+    # borde negro alrededor de cada letra.
+    $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
+    $g.DrawString($texto, $fuente, $pincel, [float]$ox, [float]$oy, $formato)
+  } finally { $fuente.Dispose(); $formato.Dispose() }
+}
+
 # Keep the all-profiles shortcut in its existing tray slot. When a quota governs,
-# identify it with the same provider and remaining meter as the profile icons.
-function IconoGeneral($datos) {
+# identify it with its provider mark and the remaining meter: this is the one
+# tray item that says WHICH provider, so it carries no number.
+#
+# Dibujo* devuelve el mapa de bits y lo libera quien llama; Icono* lo envuelve
+# en el ícono que va a la bandeja. Van separados para que el modo captura
+# guarde los píxeles tal cual se dibujaron, sin pasar por un HICON.
+function DibujoGeneral($datos) {
   $lider = Campo $datos 'frenaPrimero'
   $v = Campo $lider 'ventana'
   if ($null -ne $v) {
@@ -2204,7 +2301,7 @@ function IconoGeneral($datos) {
       if ($p.perfil -ne $lider.perfil -or ((Campo $lider 'producto') -and $p.producto -ne $lider.producto)) { continue }
       $alternativa = Campo $p.cuota 'barraAlternativa'
       if ($null -ne $alternativa) { $v = $alternativa }
-      return (IconoCuenta $p (Disponible $v) (NivelDe $v.porcentaje ([bool](Campo $v 'preocupa'))))
+      return (DibujoCuenta $p (Disponible $v) (NivelDe $v.porcentaje ([bool](Campo $v 'preocupa'))) $false)
     }
   }
   # The neutral dash still opens the overview when there is no current reading.
@@ -2213,8 +2310,14 @@ function IconoGeneral($datos) {
   try {
     $ink = if ($script:BarraOscura) { [System.Drawing.Brushes]::White } else { [System.Drawing.Brushes]::Black }
     $g.FillRectangle($ink, 7, 14, 18, 4)
-    return (IconoDesdeBitmap $bmp)
-  } finally { $g.Dispose(); $bmp.Dispose() }
+  } finally { $g.Dispose() }
+  return $bmp
+}
+
+function IconoGeneral($datos) {
+  $bmp = DibujoGeneral $datos
+  try { return (IconoDesdeBitmap $bmp) }
+  finally { $bmp.Dispose() }
 }
 
 function IconoDesdeBitmap($bmp) {
@@ -2224,47 +2327,89 @@ function IconoDesdeBitmap($bmp) {
   finally { $ico.Dispose(); [Qm.Nativo]::DestroyIcon($handle) | Out-Null }
 }
 
-function IconoCuenta($p, $corta, [string]$nivelCorta) {
-  $lado = 32
-  $bmp = Lienzo $lado $lado
-  $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-  $g.Clear([System.Drawing.Color]::Transparent)
-  $marca = MarcaDe $p
-  if ($marca) { GlifoProducto $g $marca ([bool]$script:BarraOscura) 0 6 20 }
-  else {
-    $nombre = if ($p.producto -eq 'opencode' -and (Campo $p 'plan')) { $p.plan } else { $p.producto }
-    if ($nombre) {
-      $etiqueta = $nombre.Substring(0,[Math]::Min(2,$nombre.Length)).ToUpperInvariant()
-      $ink = if ($script:BarraOscura) { [System.Drawing.Brushes]::White } else { [System.Drawing.Brushes]::Black }
-      $g.DrawString($etiqueta, [System.Drawing.SystemFonts]::DefaultFont, $ink, [float]0, [float]8)
+function DibujoCuenta($p, $corta, [string]$nivelCorta, [bool]$conNumero) {
+  # El número es lo que queda de la ventana corta, redondeado como en GNOME.
+  # Sin lectura no hay número, y entonces el ícono es el de la marca.
+  $numero = $null
+  $medidas = $null
+  if ($conNumero -and $null -ne $corta) {
+    $medidas = MedidasDigitos
+    if ($null -ne $medidas) {
+      $numero = [string][int][math]::Round([math]::Max(0.0, [math]::Min(100.0, [double]$corta)))
     }
   }
 
-  # El medidor es la ventana CORTA —la sesión de 5 h, o la semanal si el plan no
-  # tiene sesión—: es la que te frena AHORA y la única que se mueve dentro del
-  # rato que mirás la bandeja. Acá no hay número al lado —16 px no dan para uno
-  # legible— así que esta barra es TODO lo que se ve de un vistazo, y tiene que
-  # ser la que aprieta.
-  # 22 de 32 es la misma proporción que altoBarra/alto en medidores() de Swift
-  # (15 de 22). A 26 el medidor le ganaba al glifo y el ícono dejaba de decir
-  # de qué cuenta era.
-  $ancho = 6.0; $x = 23.0; $y0 = 5.0; $altoBarra = 22.0
-  $r = $ancho / 2
-  $brPista = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105, 128, 128, 128))
-  RectRedondeado $g (New-Object System.Drawing.RectangleF($x, $y0, $ancho, $altoBarra)) $r $brPista
-  $brPista.Dispose()
-  if ($null -ne $corta -and $corta -gt 0) {
-    $frac = [math]::Max(0, [math]::Min(100, $corta)) / 100
-    $h = [math]::Max($ancho, $altoBarra * $frac)
-    $br = New-Object System.Drawing.SolidBrush($PALETA[$nivelCorta])
-    # Se llena desde ABAJO, como el medidor vertical de la barra de macOS.
-    RectRedondeado $g (New-Object System.Drawing.RectangleF($x, ($y0 + $altoBarra - $h), $ancho, $h)) $r $br
-    $br.Dispose()
-  }
+  # Con número, al tamaño exacto de la bandeja: las letras se ajustan a los
+  # píxeles que se van a ver. Sin número, a 32 px como siempre: la marca y el
+  # medidor son formas y aguantan que Windows las achique.
+  $lado = if ($null -ne $numero) { LadoIcono } else { 32 }
+  $bmp = Lienzo $lado $lado
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  try {
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.Clear([System.Drawing.Color]::Transparent)
+    # Todas las medidas de acá abajo son sobre 32.
+    if ($lado -ne 32) { $g.ScaleTransform([float]($lado / 32.0), [float]($lado / 32.0)) }
+    $ink = if ($script:BarraOscura) { [System.Drawing.Brushes]::White } else { [System.Drawing.Brushes]::Black }
 
+    # El medidor es la ventana CORTA —la sesión de 5 h, o la semanal si el plan no
+    # tiene sesión—: es la que te frena AHORA y la única que se mueve dentro del
+    # rato que mirás la bandeja.
+    # 22 de 32 es la misma proporción que altoBarra/alto en medidores() de Swift
+    # (15 de 22). A 26 el medidor le ganaba al glifo y el ícono dejaba de decir
+    # de qué cuenta era.
+    $ancho = 6.0; $y0 = 5.0; $altoBarra = 22.0
+    # Dónde va el medidor. Con la marca, a su derecha. Con número, a la
+    # izquierda y el número después, que es el orden de las otras dos barras.
+    $x = 23.0
+    $hayMedidor = $true
+    if ($null -eq $numero) {
+      $marca = MarcaDe $p
+      if ($marca) { GlifoProducto $g $marca ([bool]$script:BarraOscura) 0 6 20 }
+      else {
+        $nombre = if ($p.producto -eq 'opencode' -and (Campo $p 'plan')) { $p.plan } else { $p.producto }
+        if ($nombre) {
+          $etiqueta = $nombre.Substring(0,[Math]::Min(2,$nombre.Length)).ToUpperInvariant()
+          $g.DrawString($etiqueta, [System.Drawing.SystemFonts]::DefaultFont, $ink, [float]0, [float]8)
+        }
+      }
+    } elseif ($numero.Length -ge 3) {
+      # «100» necesita el ancho entero del ícono, y con la ventana llena el
+      # medidor no agrega nada que el número no diga.
+      $hayMedidor = $false
+      NumeroDeIcono $g $medidas $numero 0.5 $y0 31.0 $altoBarra $ink
+    } else {
+      # La caja termina una unidad antes del borde —medio píxel a 16—: el
+      # ajuste a la grilla puede ensanchar un trazo, y un dígito cortado contra
+      # el borde del ícono es peor que uno apenas más chico.
+      $x = 0.0
+      NumeroDeIcono $g $medidas $numero 9.0 $y0 22.0 $altoBarra $ink
+    }
+
+    if ($hayMedidor) {
+      $r = $ancho / 2
+      $brPista = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105, 128, 128, 128))
+      RectRedondeado $g (New-Object System.Drawing.RectangleF($x, $y0, $ancho, $altoBarra)) $r $brPista
+      $brPista.Dispose()
+      if ($null -ne $corta -and $corta -gt 0) {
+        $frac = [math]::Max(0, [math]::Min(100, $corta)) / 100
+        $h = [math]::Max($ancho, $altoBarra * $frac)
+        $br = New-Object System.Drawing.SolidBrush($PALETA[$nivelCorta])
+        # Se llena desde ABAJO, como el medidor vertical de la barra de macOS.
+        RectRedondeado $g (New-Object System.Drawing.RectangleF($x, ($y0 + $altoBarra - $h), $ancho, $h)) $r $br
+        $br.Dispose()
+      }
+    }
+  } finally { $g.Dispose() }
+  return $bmp
+}
+
+# El ícono de una cuenta en la tira: medidor y número. `$conNumero` en $false
+# deja la marca en lugar del número, que es lo que usa el general.
+function IconoCuenta($p, $corta, [string]$nivelCorta, [bool]$conNumero = $true) {
+  $bmp = DibujoCuenta $p $corta $nivelCorta $conNumero
   try { return (IconoDesdeBitmap $bmp) }
-  finally { $g.Dispose(); $bmp.Dispose() }
+  finally { $bmp.Dispose() }
 }
 
 # ── datos ───────────────────────────────────────────────────────────────
@@ -3145,6 +3290,7 @@ function ModeloPaneles($datos, [bool]$avisar) {
       $tira += @{
         clave = $nombre
         icono = (IconoCuenta $p $null 'ok')
+        cuenta = $p; corta = $null; nivel = 'ok'
         texto = "$nombre · $frase"
       }
       continue
@@ -3178,6 +3324,8 @@ function ModeloPaneles($datos, [bool]$avisar) {
     $tira += @{
       clave = $nombre
       icono = (IconoCuenta $p (Disponible $corta) $nivelCorta)
+      # Con qué se dibujó, para que el modo captura lo repita a otros tamaños.
+      cuenta = $p; corta = (Disponible $corta); nivel = $nivelCorta
       texto = ($partes -join ' · ')
     }
 
@@ -3563,7 +3711,68 @@ function Capturar([string]$ruta, [string]$cual) {
   $lienzo.Save($ruta, [System.Drawing.Imaging.ImageFormat]::Png)
   Write-Host ("panel {0}: {1}x{2} en {3}" -f $cual, $lienzo.Width, $lienzo.Height, $ruta)
   Write-Host ("iconos: " + (@($m.tira | ForEach-Object { $_.clave }) -join ', '))
+  # La tira va con el panel general, que es el que tiene todos los íconos.
+  if ($cual -eq 'general') { CapturarTira $datos $m.tira ($ruta -replace '\.png$', '-bandeja.png') }
   foreach ($b in $m.bitmaps) { try { $b.Dispose() } catch { } }
+  $lienzo.Dispose()
+}
+
+# La tira de la bandeja en un PNG, al lado del panel: <captura>-bandeja.png.
+#
+# Es lo otro que no se puede mirar sin un Windows prendido, y lo que más cambia
+# con la escala de pantalla: un renglón por tamaño real de ícono —16 px a 96
+# dpi, 20 al 125 %, 24 al 150 %, 32 al 200 %— y uno a 64 para verlo de cerca.
+# Cada ícono se vuelve a dibujar a ese tamaño con lo mismo que usó la tira, así
+# que el número sale ajustado a la grilla como en la bandeja de verdad; los que
+# llevan marca se dibujan a 32 y acá se achican, que es lo que hace Windows.
+#
+# El fondo es el de la captura de macOS (capturar() en bin/qm-barra.swift): la
+# barra de tareas no tiene un color fijo, sale del fondo de pantalla.
+function CapturarTira($datos, $tira, [string]$ruta) {
+  $oscura = -not [bool]$Claro
+  $script:BarraOscura = $oscura
+  $fondo = if ($oscura) { [System.Drawing.Color]::FromArgb(18, 18, 18) }
+           else { [System.Drawing.Color]::FromArgb(245, 245, 245) }
+  $lados = @(16, 20, 24, 32, 64)
+  $cuantos = @($tira).Count
+  $ancho = 0; $alto = 0
+  foreach ($lado in $lados) {
+    $ancho = [math]::Max($ancho, [int]($lado / 2) + $cuantos * [int]($lado * 1.5))
+    $alto += $lado * 2
+  }
+  $lienzo = Lienzo $ancho $alto
+  $g = [System.Drawing.Graphics]::FromImage($lienzo)
+  $dicho = @()
+  try {
+    $g.Clear($fondo)
+    $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+    $y = 0
+    foreach ($lado in $lados) {
+      $script:LadoIconoFijo = $lado
+      $x = [int]($lado / 2)
+      foreach ($t in @($tira)) {
+        $deCuenta = $t.ContainsKey('cuenta')
+        $bmp = if ($deCuenta) { DibujoCuenta $t['cuenta'] $t['corta'] $t['nivel'] $true }
+               else { DibujoGeneral $datos }
+        try {
+          $arriba = $y + [int]($lado / 2)
+          if ($bmp.Width -eq $lado) { $g.DrawImageUnscaled($bmp, $x, $arriba) }
+          else { $g.DrawImage($bmp, (New-Object System.Drawing.Rectangle($x, $arriba, $lado, $lado))) }
+          # Un ícono dibujado al lado de la bandeja es uno con número: los de
+          # marca salen siempre a 32. El gate lee este renglón.
+          if ($lado -eq 16) {
+            $que = if ($bmp.Width -eq 16) { 'numero' } else { 'marca' }
+            $dicho += ('{0}={1}' -f $t['clave'], $que)
+          }
+        } finally { $bmp.Dispose() }
+        $x += [int]($lado * 1.5)
+      }
+      $y += $lado * 2
+    }
+  } finally { $script:LadoIconoFijo = 0; $g.Dispose() }
+  $lienzo.Save($ruta, [System.Drawing.Imaging.ImageFormat]::Png)
+  Write-Host ("tira: {0}x{1} en {2}" -f $lienzo.Width, $lienzo.Height, $ruta)
+  Write-Host ("tira dibuja: " + ($dicho -join ', '))
   $lienzo.Dispose()
 }
 

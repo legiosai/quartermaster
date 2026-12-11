@@ -22,7 +22,7 @@ MIT
   <img alt="Legios" src="docs/legios-claro.svg" width="132" height="43">
 </picture></a>
 
-<img src="docs/img/barra.png" alt="La barra de arriba de GNOME con un medidor por cuenta" width="480">
+<img src="docs/img/barra.png" alt="La barra de arriba de GNOME con un medidor y un número por cuenta" width="480">
 
 </div>
 
@@ -290,8 +290,8 @@ entre dos perfiles— tarda unos dos segundos; ver
 |---|---|
 | **Terminal** | `qm`, y `qm --breve` para la statusline: no lee transcripciones, así que tarda milisegundos |
 | **GNOME** | un item en la barra de arriba, con el panel al primer click. Trae su propia extensión, porque la de AppIndicator se queda con el click izquierdo |
-| **macOS** | la barra de menú, con texto vivo al lado del ícono |
-| **Windows** | el área de notificación, con el porcentaje dibujado adentro del ícono como un medidor de batería |
+| **macOS** | la barra de menú: la marca del proveedor, el medidor y el porcentaje que queda de cada cuenta |
+| **Windows** | el área de notificación: un ícono por cuenta, con su medidor y el porcentaje que queda |
 | **Navegador** | `qm-web` — un tablero local, sólo en `127.0.0.1`. Anda en cualquier lado |
 | **waybar** | [`paquetes/waybar/`](paquetes/waybar/) — para Hyprland, Sway y river |
 

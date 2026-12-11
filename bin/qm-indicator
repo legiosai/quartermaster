@@ -1961,15 +1961,16 @@ def dibujar_item(piezas: list[dict], destino: str, escala: float = 1.0) -> tuple
         medidor(xb, t["libre"], TEMA.etiqueta if t["libre"] is not None else None)
         n = _numero_de(t)
         if n is not None:
-            # El número es la ventana corta, así que lleva SU estado, siempre:
-            # verde, amarillo desde el 60 % usado, naranja desde el 80 % y rojo
-            # desde el 95 % —la misma escala que las barras del panel—. Antes
-            # quedaba blanco hasta el naranja, y un vistazo a la barra no
-            # distinguía una cuenta holgada de una que ya iba por la mitad.
-            color = TEMA.nivel(nivel_de(t["corta"], t["corta_alerta"]))
+            # El número va en la tinta de la barra, igual que la marca y el
+            # medidor: blanco sobre la barra oscura, negro sobre la clara.
+            # Antes se teñía con el nivel —primero desde el naranja, después
+            # siempre—. Ahora la barra es de una sola tinta en los tres
+            # escritorios (en macOS el item es una plantilla y nunca tuvo
+            # color): cuánto queda lo dice la cifra, y el color del nivel
+            # queda en el panel.
             alto_n = pluma.alto(n, CUERPO_NUMERO, Pango.Weight.MEDIUM, tabular=True)
             pluma.escribir(xb + ANCHO_MEDIDOR + AIRE_NUMERO, (ALTO_ITEM - alto_n) / 2,
-                           n, CUERPO_NUMERO, color, Pango.Weight.MEDIUM, tabular=True)
+                           n, CUERPO_NUMERO, TEMA.etiqueta, Pango.Weight.MEDIUM, tabular=True)
         x += anchos[i] + ENTRE_GRUPOS
 
     superficie.write_to_png(destino)

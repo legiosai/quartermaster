@@ -1945,20 +1945,38 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return it
     }
 
-    /// Each visible account has its own provider mark immediately to the left of its meter.
+    /// Each visible account has its own provider mark, its meter and the percentage left.
+    ///
+    /// The number is the one GNOME writes beside its meter: what is left of the
+    /// window in the bar. It is black like the rest of the drawing, because the
+    /// image is a template: the menu bar paints it white or black by itself, and
+    /// that is the only ink this item has. An account with no current reading
+    /// keeps its mark and an empty track, with no number.
     func medidores(_ pieces: [Trozo]) -> NSImage {
         let side: CGFloat = pieces.count > 5 ? 12 : 14
-        let gap: CGFloat = 2, meter: CGFloat = 3, between: CGFloat = 5
-        let group = side + gap + meter
-        let width = pieces.isEmpty ? 12 : CGFloat(pieces.count) * (group + between) - between
+        let gap: CGFloat = 2, meter: CGFloat = 3, numberGap: CGFloat = 3, between: CGFloat = 7
+        // Fixed-width digits: a 9 turning into a 10 must not shift the next account.
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+        let numbers: [NSAttributedString?] = pieces.map { t -> NSAttributedString? in
+            guard let used = t.availableUsed else { return nil }
+            return NSAttributedString(string: String(max(0, min(100, 100 - used))), attributes: [
+                .font: font, .foregroundColor: NSColor.black.withAlphaComponent(t.viejo ? 0.55 : 1),
+            ])
+        }
+        let widths: [CGFloat] = numbers.map { n -> CGFloat in
+            guard let n else { return side + gap + meter }
+            return side + gap + meter + numberGap + ceil(n.size().width)
+        }
+        let width = pieces.isEmpty ? 12 : widths.reduce(0, +) + CGFloat(pieces.count - 1) * between
         let marks = pieces.map { ProviderAtlas.shared?.image($0.marca, size: side) }
         let image = NSImage(size: NSSize(width: width, height: 20), flipped: false) { rect in
             if pieces.isEmpty {
                 NSColor.black.setFill()
                 NSRect(x: 2, y: 9, width: 8, height: 2).fill()
             }
+            var x: CGFloat = 0
             for (i, t) in pieces.enumerated() {
-                let x = CGFloat(i) * (group + between)
+                defer { x += widths[i] + between }
                 let bounds = NSRect(x: x, y: (rect.height - side) / 2, width: side, height: side)
                 if let mark = marks[i] {
                     mark.draw(in: bounds)
@@ -1975,6 +1993,9 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let fraction = CGFloat(max(0, min(100, 100 - used))) / 100
                 NSColor.black.withAlphaComponent(t.viejo ? 0.55 : 1).setFill()
                 NSRect(x: track.minX, y: track.minY, width: meter, height: track.height * fraction).fill()
+                if let number = numbers[i] {
+                    number.draw(at: NSPoint(x: track.maxX + numberGap, y: (rect.height - number.size().height) / 2))
+                }
             }
             return true
         }

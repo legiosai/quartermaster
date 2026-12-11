@@ -131,6 +131,58 @@ if ($bmp) {
   $bmp.Dispose()
 } else { $altoGeneral = 0 }
 
+# ── 2b · que la tira dibuje, y con número ────────────────────────────────
+# El ícono de cada cuenta es lo único que se ve sin abrir nada, y hasta acá el
+# gate no lo miraba: comprobaba el panel que abre y no el ícono que lo abre. La
+# captura del general deja la tira al lado, en <captura>-bandeja.png, y dice qué
+# dibujó en cada lugar.
+#
+# El fixture va corrido a «ahora» (scripts/fixture-a-ahora.py, como en
+# captura-bandeja.ps1): tal cual está, sus ventanas vencieron en septiembre, y
+# una ventana vencida no tiene número que mostrar.
+#
+# Dos cosas. Que tenga tinta: un PNG del color del fondo es una bandeja vacía.
+# Y que las cuentas con lectura lleven NÚMERO y el general la marca: si medir
+# los dígitos falla, el ícono vuelve solo a la marca para no dejar la bandeja
+# muerta, y sin este renglón esa vuelta atrás pasaría en verde para siempre.
+$python = if (Get-Command python -ErrorAction SilentlyContinue) { 'python' } else { 'python3' }
+$alDia = Join-Path $salida 'panel-al-dia.json'
+& $python (Join-Path $raiz 'scripts\fixture-a-ahora.py') $fixture $alDia
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $alDia)) {
+  Fallar 'no pude correr el fixture a ahora para mirar la tira de la bandeja'
+} else {
+  $bmp = Capturar $alDia '' 'Oscuro' (Join-Path $salida 'tira.png')
+  if ($bmp) { $bmp.Dispose() }
+  $pngTira = Join-Path $salida 'tira-bandeja.png'
+  if (-not (Test-Path $pngTira)) {
+    Fallar 'la captura del general no escribió la tira de la bandeja (tira-bandeja.png)'
+  } else {
+    $bmp = [System.Drawing.Bitmap]::FromFile($pngTira)
+    $fondo = $bmp.GetPixel(0, 0)
+    $distintos = 0
+    for ($y = 0; $y -lt $bmp.Height; $y++) {
+      for ($x = 0; $x -lt $bmp.Width; $x++) {
+        $c = $bmp.GetPixel($x, $y)
+        if ($c.R -ne $fondo.R -or $c.G -ne $fondo.G -or $c.B -ne $fondo.B) { $distintos++ }
+      }
+    }
+    if ($distintos -lt 400) { Fallar "la tira de la bandeja está casi vacía: $distintos píxeles con algo" }
+    $bmp.Dispose()
+
+    $dicho = @(Get-Content (Join-Path $salida 'tira.png.txt') -ErrorAction SilentlyContinue |
+               Where-Object { $_ -like 'tira dibuja:*' })
+    if (-not $dicho.Count) {
+      Fallar 'la captura no dijo qué dibujó en la tira'
+    } else {
+      $lugares = @(($dicho[0] -replace '^tira dibuja:\s*', '') -split ',\s*')
+      if ($lugares -notcontains 'general=marca') { Fallar "el ícono general no lleva la marca: $($dicho[0])" }
+      if (-not @($lugares | Where-Object { $_ -like '*=numero' }).Count) {
+        Fallar "ninguna cuenta lleva número en la bandeja: $($dicho[0])"
+      }
+    }
+  }
+}
+
 # ── 3 · que nada se salga de la tarjeta ─────────────────────────────────
 # La franja que se vigila es el PADDING de la tarjeta: desde adentro de su borde
 # hasta donde arranca el contenido. Antes era el margen del panel y la regla era
