@@ -2086,13 +2086,36 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let boton = item.button else { return }
         let escala: CGFloat = 4
         let caja = boton.bounds
+        // El botón y las filas se dibujan DIRECTO a `escala` veces la densidad
+        // de la pantalla. Antes se pedía el bitmap con
+        // bitmapImageRepForCachingDisplay, que sale a la densidad de la pantalla
+        // —1x en el runner del CI— y después se estiraba cuatro veces: la marca
+        // y los números quedaban borrosos en la captura, que es la que se ve en
+        // la página. Un bitmap con más píxeles que puntos hace que cacheDisplay
+        // vuelva a dibujar la vista a esa densidad: el dibujo es vectorial y el
+        // atlas de marcas tiene píxeles de sobra.
+        func lienzoDenso(_ puntos: NSSize) -> NSBitmapImageRep? {
+            guard let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(ceil(puntos.width * escala)),
+                pixelsHigh: Int(ceil(puntos.height * escala)),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+            rep.size = puntos
+            return rep
+        }
+        func imagenesDe(_ vista: NSView) -> [NSImageView] {
+            vista.subviews.flatMap { s -> [NSImageView] in
+                if let imagen = s as? NSImageView { return [imagen] }
+                return imagenesDe(s)
+            }
+        }
         for (sufijo, fondo, apariencia) in [
             ("-oscuro", NSColor(white: 0.07, alpha: 1), NSAppearance(named: .darkAqua)),
             ("-claro", NSColor(white: 0.96, alpha: 1), NSAppearance(named: .aqua)),
         ] {
             boton.appearance = apariencia
             boton.layoutSubtreeIfNeeded()
-            guard let rep = boton.bitmapImageRepForCachingDisplay(in: caja) else { continue }
+            guard let rep = lienzoDenso(caja.size) else { continue }
             boton.cacheDisplay(in: caja, to: rep)
 
             let ancho = Int(caja.width * escala), alto = Int(caja.height * escala)
@@ -2143,10 +2166,31 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 for v in vistas {
                     v.appearance = apariencia
                     y -= v.frame.height
-                    guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { continue }
+                    guard let rep = lienzoDenso(v.bounds.size) else { continue }
+                    // Las marcas son NSImageView, y un NSImageView pinta el
+                    // bitmap que ya tiene, a la densidad de la pantalla, por
+                    // más denso que sea el lienzo. Se apartan de la foto de la
+                    // fila y se dibujan después, cada una desde su imagen.
+                    let marcas = imagenesDe(v).filter { !$0.isHidden }
+                    marcas.forEach { $0.isHidden = true }
                     v.cacheDisplay(in: v.bounds, to: rep)
+                    marcas.forEach { $0.isHidden = false }
                     NSImage(size: v.bounds.size, flipped: false) { r in rep.draw(in: r); return true }
                         .draw(in: NSRect(x: 0, y: y, width: v.frame.width, height: v.frame.height))
+                    for marca in marcas {
+                        guard let imagen = marca.image else { continue }
+                        let f = marca.convert(marca.bounds, to: v)
+                        let destino = NSRect(x: f.minX, y: y + (v.isFlipped ? v.bounds.height - f.maxY : f.minY),
+                                             width: f.width, height: f.height)
+                        let fresca = (imagen.copy() as? NSImage) ?? imagen
+                        fresca.cacheMode = .never
+                        fresca.recache()
+                        if let apariencia {
+                            apariencia.performAsCurrentDrawingAppearance { fresca.draw(in: destino) }
+                        } else {
+                            fresca.draw(in: destino)
+                        }
+                    }
                     y -= 1
                     NSColor.labelColor.withAlphaComponent(0.10).setFill()
                     NSRect(x: 0, y: y, width: ancho, height: 1).fill()

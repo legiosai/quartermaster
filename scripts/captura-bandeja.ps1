@@ -56,6 +56,14 @@ foreach ($f in @($Fixtures)) {
   Dibujar $datos $nombre
 
   if ($nombre -eq 'panel') {
+    # El mismo panel al 200 %, que es el que muestra la página: a escala 1 se
+    # veía borroso al lado de las capturas de GNOME y de macOS.
+    $denso = Join-Path $Salida 'panel-oscuro-2x.png'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $guion -Desde $datos -Captura $denso -Oscuro -EscalaCaptura 2
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $denso)) {
+      $script:fallas += "panel al 200 % no se dibujó (salió $LASTEXITCODE)"
+    }
+
     # La frase de verdad de `qm` para una cuenta sin cuota guardada, en UNA de
     # las dos cuentas mudas: así además sale el agrupado por frase con dos
     # frases distintas.

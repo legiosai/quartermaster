@@ -102,6 +102,11 @@ param(
   # uno quiere comprobar. En modo captura se fuerza a mano.
   [switch]$Oscuro,
   [switch]$Claro,
+  # La escala de la captura. 1 es la del gate, que mide píxeles y necesita el
+  # mismo tamaño en todas las máquinas. 2 dibuja el panel como en una pantalla
+  # al 200 %: es la que usa la página, donde la captura a 1 se veía borrosa al
+  # lado de las de GNOME y macOS.
+  [double]$EscalaCaptura = 1.0,
 
   # ── el arranque de sesión ─────────────────────────────────────────────
   # Escribe el acceso directo en la carpeta de Inicio de Windows y sale. Es la
@@ -3654,7 +3659,7 @@ $script:Escala = [math]::Max(1.0, $script:Menus['general'].DeviceDpi / 96.0)
 # En modo captura la escala se fija: el DPI del runner no es el de nadie, y un
 # gate que mide píxeles necesita que la misma entrada dé el mismo tamaño en
 # todas las máquinas.
-if ($Captura) { $script:Escala = 1.0 }
+if ($Captura) { $script:Escala = [math]::Max(1.0, $EscalaCaptura) }
 CrearFuentes
 
 # Un panel en un PNG, sin bandeja y sin bucle de mensajes.
