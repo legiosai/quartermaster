@@ -1,12 +1,12 @@
 {
-  "generado": "2026-12-10T02:21:48.456Z",
+  "generado": "2026-12-11T05:14:40.404Z",
   "resumen": {
     "humanasHastaHoy": {
       "npm": 1209,
       "github": 225
     },
     "estaSemana": {
-      "desde": "2026-12-03",
+      "desde": "2026-12-04",
       "npm": 135,
       "github": 55
     },
@@ -16,13 +16,13 @@
     },
     "llegaron": 5,
     "estrellas": 11,
-    "cobertura": "faltan 4 de 86 días",
+    "cobertura": "faltan 4 de 87 días",
     "nota": "npm publica sus números con uno o dos días de atraso; los últimos dos días siempre están incompletos."
   },
   "npm": {
-    "total": 6090,
+    "total": 6271,
     "enDiasSinPublicar": 1209,
-    "porPublicacion": 168,
+    "porPublicacion": 175,
     "dias": [
       {
         "dia": "2026-09-11",
@@ -560,12 +560,18 @@
       },
       {
         "dia": "2026-12-09",
-        "descargas": 0,
+        "descargas": 181,
         "publicaciones": 1,
         "humanas": null
       },
       {
         "dia": "2026-12-10",
+        "descargas": 0,
+        "publicaciones": 0,
+        "humanas": 0
+      },
+      {
+        "dia": "2026-12-11",
         "descargas": 0,
         "publicaciones": 0,
         "humanas": 0
@@ -1565,8 +1571,8 @@
   },
   "huecos": {
     "desde": "2026-09-16",
-    "esperados": 86,
-    "anotados": 82,
+    "esperados": 87,
+    "anotados": 83,
     "faltan": [
       "2026-10-05",
       "2026-11-30",
@@ -1982,6 +1988,11 @@
     },
     {
       "fecha": "2026-12-10",
+      "npm": 1209,
+      "github": 225
+    },
+    {
+      "fecha": "2026-12-11",
       "npm": 1209,
       "github": 225
     }
