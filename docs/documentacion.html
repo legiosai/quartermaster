@@ -20,77 +20,103 @@
 <meta property="og:title" content="Documentation · quartermaster">
 <meta property="og:description" content="Every flag, the --json contract, and where each number comes from.">
 <meta property="og:type" content="article">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* Geist y Geist Mono, los mismos archivos que usa el tablero
+   (src/render/dashboard/). Van servidos desde acá y no desde un CDN: la página
+   de un programa que no hace llamadas de red no le pide la tipografía a un
+   tercero. La ruta es absoluta para que este mismo bloque sirva en /, en /es/
+   y en la página de cambios, que lo copia. */
+@font-face{font-family:"Geist";src:url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-style:normal;font-weight:100 900;font-display:swap}
 :root{
-  --fondo:#0e0d0c; --sup:#171512; --sup2:#1f1c18;
-  --borde:rgba(240,236,229,.09); --borde2:rgba(240,236,229,.16);
-  --texto:#f0ece5; --medio:rgba(240,236,229,.66); --tenue:rgba(240,236,229,.44);
-  --verde:#2fbf71; --ambar:#f2b134; --rojo:#e2483d;
-  --radio:14px; --ancho:1120px;
-  --serif:"Fraunces",Georgia,"Times New Roman",serif;
-  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* Los valores son los del tablero (dashboard.css): la página y el programa
+     son la misma cosa y se tienen que ver como la misma cosa. Casi todo es
+     gris; el color queda para lo que significa algo: la rampa verde → ámbar →
+     rojo con la que el programa pinta un nivel. */
+  color-scheme:dark;
+  --fondo:#080809; --sup:#101011; --sup2:#151516;
+  --borde:#2a2a2d; --borde2:#46464a;
+  --texto:#f5f5f5; --medio:#b4b4ba; --tenue:#939398;
+  --acento:#a7b7ff;
+  --verde:#33d17a; --ambar:#ffa348; --rojo:#f66151;
+  --radio:6px; --ancho:1120px;
+  --sans:Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--fondo);color:var(--texto);
-  font:400 16px/1.7 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
-  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{
+  margin:0; background:var(--fondo); color:var(--texto);
+  font:400 16px/1.65 var(--sans);
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+::selection{background:var(--texto);color:var(--fondo)}
+:focus-visible{outline:2px solid var(--acento);outline-offset:3px}
 .env{max-width:var(--ancho);margin:0 auto;padding:0 24px}
 a{color:inherit}
-h1,h2{font-family:var(--serif);font-weight:500;line-height:1.06;letter-spacing:-.012em;margin:0;
-  font-optical-sizing:auto;font-variation-settings:"SOFT" 60,"WONK" 0}
-h1{font-size:clamp(38px,4.6vw,58px);line-height:1.03}
-h2{font-size:clamp(27px,3vw,34px)}
-h3{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:0;line-height:1.35}
+h1,h2{font-weight:500;margin:0}
+h1{font-size:clamp(38px,4.6vw,56px);line-height:1.03;letter-spacing:-.055em}
+h2{font-size:clamp(25px,2.8vw,32px);line-height:1.12;letter-spacing:-.04em}
+h3{font-size:16px;font-weight:600;letter-spacing:-.02em;margin:0;line-height:1.35}
 p{margin:0}
-code{font-family:var(--mono);font-size:.9em;background:var(--sup2);
-  border:1px solid var(--borde);border-radius:6px;padding:.12em .38em}
-pre{margin:0;background:var(--sup);border:1px solid var(--borde);border-radius:var(--radio);
+code{font-family:var(--mono);font-size:.88em;background:var(--sup2);
+  border:1px solid var(--borde);border-radius:4px;padding:.1em .36em}
+pre{margin:0;background:var(--sup);border:1px solid var(--borde);border-radius:8px;
   padding:18px 20px;overflow-x:auto;font:400 13.5px/1.75 var(--mono);color:var(--medio)}
-pre code{background:none;border:0;padding:0;font-size:inherit}
+code{overflow-wrap:anywhere}
+pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
+/* En los ejemplos el color es el del programa: verde, ámbar y rojo son niveles. */
 pre .p{color:var(--tenue)}
+pre .c{color:var(--tenue)}
 pre .ok{color:var(--verde)}
 pre .w{color:var(--ambar)}
 pre .r{color:var(--rojo)}
 pre b{color:var(--texto);font-weight:400}
 
-/* grano y aura, iguales a la portada */
-.grano{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:.033;mix-blend-mode:overlay;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
-.aura{position:fixed;top:-30vh;left:50%;transform:translateX(-50%);width:120vw;height:70vh;
-  pointer-events:none;z-index:0;opacity:.5;
-  background:radial-gradient(50% 50% at 50% 50%,rgba(242,177,52,.09),transparent 70%)}
-.capa{position:relative;z-index:1}
-
+/* ── barra ── */
 header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
-  background:color-mix(in srgb,var(--fondo) 82%,transparent);border-bottom:1px solid var(--borde)}
-.nav{display:flex;align-items:center;justify-content:space-between;height:62px;gap:20px}
-.marca{display:flex;align-items:center;gap:10px;font:600 15px/1 Inter;letter-spacing:-.02em;text-decoration:none}
-.marca svg{width:23px;height:23px;flex:none}
-.nav nav{display:flex;align-items:center;gap:22px;font-size:14px}
-.nav nav a{color:var(--medio);text-decoration:none}
-.nav nav a:hover,.nav nav a[aria-current]{color:var(--texto)}
-.nav .gh{border:1px solid var(--borde2);border-radius:999px;padding:7px 14px;display:inline-flex;align-items:center;gap:7px}
-.gh-ico{flex:none;opacity:.9}
+  background:color-mix(in srgb,var(--fondo) 84%,transparent);border-bottom:1px solid var(--borde)}
+.nav{display:flex;align-items:center;gap:14px;height:62px}
+.marca{display:flex;align-items:center;gap:9px;white-space:nowrap;font-size:18px;font-weight:600;
+  letter-spacing:-.05em;text-decoration:none}
+.marca svg{width:24px;height:24px;flex:none}
+.nav nav{margin-left:auto;display:flex;align-items:center;gap:4px}
+.nav nav a{padding:7px 11px;border-radius:var(--radio);color:var(--tenue);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap}
+.nav nav a:hover,.nav nav a[aria-current=page]{color:var(--texto)}
+.nav nav a:hover{background:var(--sup2)}
+.nav nav a.gh{border:1px solid var(--borde2);color:var(--texto);display:inline-flex;align-items:center;gap:7px;margin-left:8px}
+.gh-ico{flex:none}
 /* ── el cambio de idioma ──
-   La misma píldora que la portada, con el mismo porqué: no es una sección más
-   del menú sino un control, el idioma actual va marcado, el actual es un
-   <span> y no un <a> —no hay a dónde ir desde donde ya estás— y las banderas
-   son SVG y no emoji, porque en Windows 🇦🇷 se dibuja como las letras «AR».
-   Ver el comentario largo en index.html. */
-.nav nav .idioma{display:flex;align-items:center;gap:2px;margin-left:4px;padding:2px;
-  border:1px solid var(--borde2);border-radius:999px;background:rgba(255,255,255,.03)}
+   No es una sección más del menú. Con el mismo estilo que los anclajes,
+   «Español» se leía igual que «Install»: una parte más de la página, no un
+   control. Va en su propio recuadro, con las dos banderas y el idioma actual
+   marcado — que es la misma forma que el resto de la página ya usa para
+   elegir algo (las pestañas de sistema operativo, las de instalación).
+   El actual es un <span>, no un <a>: no hay a dónde ir desde donde ya estás.
+   Las banderas son SVG y no emoji a propósito: en Windows 🇦🇷 se dibuja como
+   las letras «AR», y Windows es una de las tres plataformas de este programa. */
+.nav nav .idioma{display:flex;align-items:center;gap:2px;margin-left:8px;padding:2px;
+  border:1px solid var(--borde);border-radius:var(--radio)}
 .nav nav .idioma a,.nav nav .idioma span{display:flex;align-items:center;gap:6px;
-  padding:5px 10px;border-radius:999px;text-decoration:none;
-  font:600 12px/1 Inter,sans-serif;letter-spacing:.04em;color:var(--tenue)}
-.nav nav .idioma a:hover{color:var(--texto);background:rgba(255,255,255,.07)}
-.nav nav .idioma .actual{color:var(--texto);background:rgba(242,177,52,.13);
-  box-shadow:inset 0 0 0 1px rgba(242,177,52,.35)}
+  padding:5px 9px;border-radius:4px;text-decoration:none;
+  font:500 11.5px/1 var(--mono);color:var(--tenue)}
+.nav nav .idioma a:hover{color:var(--texto);background:var(--sup2)}
+.nav nav .idioma .actual{color:var(--texto);background:var(--sup2);box-shadow:inset 0 0 0 1px var(--borde)}
 .nav nav .idioma svg{width:16px;height:11px;border-radius:2px;flex:none;
   box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+
+/* La regla va de borde a borde del texto, no del relleno de .env. */
+.tapa{padding-block:60px 40px;position:relative}
+.tapa::after{content:"";position:absolute;inset:auto 24px 0;height:1px;background:var(--borde)}
+.tapa p{color:var(--medio);max-width:62ch;margin-top:16px;font-size:17px}
+.tapa p a{color:var(--texto)}
+.migas{font:400 12px/1 var(--mono);color:var(--tenue);margin-bottom:18px}
+.migas a{text-decoration:none;color:var(--tenue)}
+.migas a:hover{color:var(--texto)}
+
 /* En un teléfono los anclajes están a un scroll de distancia; el link al
    código no, y el cambio de idioma tampoco: si se esconde, quien entra en el
    idioma equivocado desde el teléfono no tiene por dónde salir. */
@@ -98,32 +124,38 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
   .nav nav > a:not(.gh){display:none}
   .nav nav .idioma b{display:none}
   .nav nav .idioma a,.nav nav .idioma span{padding:6px 8px}}
+@media (max-width:400px){
+  .env{padding-inline:14px}
+  .nav{gap:8px}
+  .nav nav{gap:2px}
+  .marca{font-size:16px}
+  .marca svg{width:21px;height:21px}
+  .nav nav a.gh{padding:7px 9px;font-size:13px;margin-left:4px}
+  .nav nav .idioma{margin-left:4px}
+  .tapa::after{inset-inline:14px}
+}
 
-.tapa{padding:64px 0 40px;border-bottom:1px solid var(--borde)}
-.tapa p{color:var(--medio);max-width:62ch;margin-top:16px;font-size:17px}
-.migas{font:500 11.5px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--tenue);margin-bottom:18px}
-.migas a{text-decoration:none;color:var(--tenue)}
-.migas a:hover{color:var(--ambar)}
-
-.cuerpo{display:grid;grid-template-columns:224px minmax(0,1fr);gap:56px;padding:44px 0 96px;align-items:start}
-@media (max-width:900px){.cuerpo{grid-template-columns:1fr;gap:32px}.toc{position:static!important;max-height:none!important}}
+.cuerpo{display:grid;grid-template-columns:224px minmax(0,1fr);gap:56px;padding-block:44px 96px;align-items:start}
+/* minmax(0,1fr) y no 1fr: con 1fr la columna crecía hasta el renglón más largo
+   de un <pre> y en un teléfono la página entera quedaba el doble de ancha, con
+   el texto cortado. Así el <pre> hace scroll adentro y la tabla también. */
+@media (max-width:900px){.cuerpo{grid-template-columns:minmax(0,1fr);gap:32px}.toc{position:static!important;max-height:none!important}
+  .nav nav > a:nth-child(-n+3){display:none}
+  main table{display:block;overflow-x:auto}}
 .toc{position:sticky;top:88px;max-height:calc(100vh - 120px);overflow:auto;font-size:13.5px}
-.toc p{font:500 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--tenue);margin-bottom:14px}
-.toc a{display:block;color:var(--medio);text-decoration:none;padding:5px 0 5px 13px;
+.toc p{font:400 12px/1 var(--mono);color:var(--tenue);margin-bottom:14px}
+.toc a{display:block;color:var(--tenue);text-decoration:none;padding:5px 0 5px 13px;
   border-left:1px solid var(--borde);line-height:1.4}
 .toc a:hover{color:var(--texto);border-color:var(--borde2)}
-.toc a.act{color:var(--ambar);border-color:var(--ambar)}
+.toc a.act{color:var(--texto);border-color:var(--texto)}
 
 section{scroll-margin-top:88px;padding-bottom:52px}
 section+section{border-top:1px solid var(--borde);padding-top:44px}
-.rotulo{display:flex;align-items:center;gap:14px;font:500 11.5px/1 var(--mono);
-  letter-spacing:.16em;text-transform:uppercase;color:var(--tenue);margin-bottom:18px}
-.rotulo::after{content:"";flex:1;height:1px;background:var(--borde)}
-.rotulo b{color:var(--ambar);font-weight:500}
 section > p{color:var(--medio);max-width:68ch;margin-top:16px}
+section > p a,li a,td a{color:var(--texto)}
 section h3{margin-top:30px}
 section h3+p{margin-top:8px}
-.nota{border-left:2px solid var(--ambar);padding:2px 0 2px 16px;color:var(--medio);
+.nota{border-left:2px solid var(--borde2);padding:2px 0 2px 16px;color:var(--medio);
   max-width:66ch;margin-top:22px;font-size:15px}
 .nota b{color:var(--texto);font-weight:600}
 ul{margin:14px 0 0;padding-left:20px;color:var(--medio);max-width:68ch}
@@ -132,19 +164,21 @@ li b,p b{color:var(--texto);font-weight:600}
 
 table{width:100%;border-collapse:collapse;margin-top:20px;font-size:14.5px}
 th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--borde);vertical-align:top}
-th{font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--tenue)}
+th{font:400 12px/1 var(--mono);color:var(--tenue)}
 td:first-child{white-space:nowrap;font-family:var(--mono);font-size:13px;color:var(--texto)}
 td{color:var(--medio)}
 @media (max-width:640px){td:first-child{white-space:normal}}
 
-.cajas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:22px}
-.caja{background:var(--sup);border:1px solid var(--borde);border-radius:var(--radio);padding:18px 20px}
-.caja h3{font-size:15px}
+/* Listas con una línea arriba, como en la portada. */
+.cajas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:26px 28px;margin-top:26px}
+.caja{border-top:1px solid var(--borde2);padding-top:14px}
+.caja h3{font-size:15px;margin-top:0}
 .caja p{color:var(--medio);font-size:14px;margin-top:7px}
 .pre-mas{margin-top:18px}
 
 footer{border-top:1px solid var(--borde);padding:34px 0 60px;color:var(--tenue);font-size:14px}
-footer a{color:var(--medio)}
+footer a{color:var(--medio);text-decoration:none}
+footer a:hover{color:var(--texto)}
 .pie-fila{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
 .pie-marca{display:block;opacity:.82;transition:opacity .2s}
 .pie-marca:hover{opacity:1}
@@ -152,14 +186,10 @@ footer a{color:var(--medio)}
 </style>
 </head>
 <body>
-<div class="aura"></div>
-<div class="grano"></div>
-<div class="capa">
-
 <header>
   <div class="env nav">
     <a class="marca" href="./">
-      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="m" gradientUnits="userSpaceOnUse" x1="14" y1="46" x2="50" y2="14"><stop offset="0" stop-color="#2fbf71"/><stop offset=".5" stop-color="#f2b134"/><stop offset="1" stop-color="#e2483d"/></linearGradient></defs><circle cx="32" cy="32" r="20" fill="none" stroke="currentColor" stroke-opacity=".16" stroke-width="9"/><path d="M32 12A20 20 0 1 1 14.8 42" fill="none" stroke="url(#m)" stroke-width="9" stroke-linecap="round"/><path d="M41 41 51.5 51.5" fill="none" stroke="url(#m)" stroke-width="9" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"><circle cx="32" cy="32" r="20" stroke-opacity=".2"/><path d="M32 12A20 20 0 1 1 14.8 42"/><path d="M41 41 51.5 51.5"/></svg>
       quartermaster
     </a>
     <nav>
@@ -207,7 +237,6 @@ footer a{color:var(--medio)}
 <main>
 
 <section id="empezar">
-  <div class="rotulo"><b>01</b> Getting started</div>
   <h2>Install it and run it</h2>
   <p>
     Needs <b>Node ≥ 22.6</b>. There is no build step: the CLI runs straight
@@ -249,7 +278,6 @@ footer a{color:var(--medio)}
 </section>
 
 <section id="uso">
-  <div class="rotulo"><b>02</b> Usage</div>
   <h2>Every flag</h2>
   <p>
     With no arguments it reads from disk and never touches the network.
@@ -286,7 +314,6 @@ footer a{color:var(--medio)}
 </section>
 
 <section id="leer">
-  <div class="rotulo"><b>03</b> The output</div>
   <h2>How to read what it shows</h2>
   <p>
     Every account carries <b>two numbers, on purpose</b>. The first is the
@@ -318,7 +345,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
 </section>
 
 <section id="ritmo">
-  <div class="rotulo"><b>04</b> The rate</div>
   <h2>Are you going to hit the wall before it resets?</h2>
   <p>
     It is the question neither the percentage nor the usage answers on its own:
@@ -345,7 +371,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
 </section>
 
 <section id="json">
-  <div class="rotulo"><b>05</b> The contract</div>
   <h2><code>--json</code> emits the answer, not the raw data</h2>
   <p>
     The four surfaces —GNOME, the macOS menu bar, the Windows tray and the
@@ -427,7 +452,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
 </section>
 
 <section id="superficies">
-  <div class="rotulo"><b>06</b> Surfaces</div>
   <h2>The six screens</h2>
   <p>
     All of them come out of <code>qm --json</code>. None of them knows what a
@@ -470,7 +494,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
 </section>
 
 <section id="lee">
-  <div class="rotulo"><b>07</b> Provenance</div>
   <h2>Where each number comes from</h2>
   <ul>
     <li><b>The quota</b> comes from <code>cachedUsageUtilization</code>, inside each profile's <code>.claude.json</code>. It is already on the disk: no network and no credential are needed, which is why it is read even when the token has expired.</li>
@@ -482,7 +505,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
 </section>
 
 <section id="no-hace">
-  <div class="rotulo"><b>08</b> Limits</div>
   <h2>What it does not do, on purpose</h2>
   <ul>
     <li><b>It never refreshes a token.</b> It reads credentials, it does not write them. Refreshing would mean racing Claude Code's own write and risking the user's refresh token: a broken login in exchange for a monitoring convenience. When a credential expires, it says so and carries on with the rest.</li>
@@ -493,7 +515,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
 </section>
 
 <section id="salida">
-  <div class="rotulo"><b>09</b> Scripting</div>
   <h2>Exit codes</h2>
   <table>
     <tr><th>Code</th><th>When</th></tr>
@@ -509,7 +530,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
 </section>
 
 <section id="problemas">
-  <div class="rotulo"><b>10</b> Trouble</div>
   <h2>If something is not working</h2>
 
   <h3>It says the credential has expired</h3>
@@ -538,7 +558,6 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
   </div>
 </footer>
 
-</div>
 <script>
 // Marca en el índice la sección que se está leyendo. Sin librería: el índice
 // es una lista de anclas y esto sólo le pone una clase.
