@@ -64,7 +64,7 @@ body{
 .env{max-width:var(--ancho);margin:0 auto;padding:0 24px}
 a{color:inherit}
 h1,h2{font-weight:500;margin:0}
-h1{font-size:clamp(40px,5.4vw,68px);line-height:1.02;letter-spacing:-.055em;max-width:13ch}
+h1{font-size:clamp(40px,5.2vw,64px);line-height:1.02;letter-spacing:-.055em;max-width:13ch}
 h2{font-size:clamp(28px,3.3vw,40px);line-height:1.08;letter-spacing:-.045em}
 h3{font-size:16px;font-weight:600;letter-spacing:-.02em;margin:0;line-height:1.3}
 p{margin:0}
@@ -102,7 +102,7 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
   box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 
 /* ── héroe ── */
-.heroe{padding-block:76px 68px;display:grid;grid-template-columns:1.18fr .82fr;gap:56px;align-items:start}
+.heroe{padding-block:76px 68px;display:grid;grid-template-columns:1.04fr .96fr;gap:56px;align-items:start}
 .heroe p.bajada{color:var(--medio);font-size:17px;margin-top:22px;max-width:46ch}
 /* El nombre, y de quién es. El logotipo de Legios va acá y no sólo en el pie:
    es la primera cosa que se lee. */
@@ -147,6 +147,7 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
    y, debajo, el panel que abre. Las dos son capturas dibujadas por el
    programa desde un fixture, no fotos de una cuenta. */
 .retrato{display:grid;gap:14px;padding-top:58px}
+.retrato .marco img{border-radius:10px}
 .barra-foto{height:56px;padding:0 14px;display:flex;align-items:center;
   justify-content:flex-end;background:#121212;border:1px solid var(--borde);border-radius:var(--radio)}
 .barra-foto img{height:36px;width:auto;display:block}
@@ -165,10 +166,8 @@ section{padding:72px 0;border-top:1px solid var(--borde)}
    un recuadro alrededor de cada párrafo no le agrega nada. */
 .rejilla{display:grid;gap:32px 28px}
 .c3{grid-template-columns:repeat(3,1fr)}
-.c5{grid-template-columns:repeat(5,1fr)}
 .tarjeta{border-top:1px solid var(--borde2);padding-top:16px}
 .tarjeta p{color:var(--medio);font-size:14.5px;margin-top:8px}
-.tarjeta p:last-child:has(> code:only-child){margin-top:12px;font-size:13px}
 
 /* ── el hallazgo ── */
 .hallazgo{background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:34px;
@@ -192,23 +191,27 @@ figure{margin:0}
 figcaption{color:var(--tenue);font-size:12.5px;margin-top:10px}
 figcaption b{color:var(--medio);font-weight:500}
 figcaption code{color:var(--medio)}
-.tiras{grid-template-columns:repeat(3,1fr)}
+/* Un escritorio por columna: arriba lo que se ve en la barra, abajo el panel
+   que abre, y un solo pie con el nombre y cómo se prende. */
+.escritorios{grid-template-columns:repeat(3,minmax(0,1fr))}
+.escritorios figure{display:grid;gap:12px;grid-template-rows:auto 1fr auto}
+.escritorios figcaption{margin-top:0}
+.escritorios .panel{width:100%;height:auto;display:block;border-radius:10px;align-self:start}
 /* El fondo de las tiras es el de la barra de menú de la captura de macOS, que
    viene opaca; la de GNOME es transparente y se apoya en el mismo gris. */
 .tira{height:84px;display:grid;place-items:center;background:#121212;
   border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden}
 .tira img{height:44px;width:auto;display:block}
-.paneles{grid-template-columns:repeat(3,minmax(0,360px));justify-content:space-between;align-items:start}
-.paneles img{width:100%;height:auto;display:block;border-radius:10px}
 .tablero{margin-top:40px}
 .tablero img{width:100%;height:auto;display:block;border:1px solid var(--borde);border-radius:8px}
-@media (max-width:1040px){.tiras{grid-template-columns:1fr}}
+@media (max-width:1040px){.escritorios{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.escritorios{grid-template-columns:minmax(0,440px)}}
 
 pre{margin:0;background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:18px 20px;
   overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;color:var(--texto)}
 pre .c{color:var(--tenue)}
 pre .p{color:var(--tenue)}
-.tablero + pre{margin-top:40px}
+.terminal{margin-top:40px}
 
 /* ── pie ── */
 footer{border-top:1px solid var(--borde);padding:52px 0 40px;color:var(--tenue);font-size:14px}
@@ -223,23 +226,18 @@ footer{border-top:1px solid var(--borde);padding:52px 0 40px;color:var(--tenue);
 footer a{color:var(--medio);text-decoration:none}
 footer a:hover{color:var(--texto)}
 
-@media (max-width:1000px){
-  .c5{grid-template-columns:repeat(3,1fr)}
-  .paneles{grid-template-columns:repeat(2,minmax(0,360px));justify-content:start}
-}
 @media (max-width:900px){
   /* Entre el teléfono y el escritorio los cinco links no entran en un renglón:
      se van primero los tres anclajes, que están a un scroll de distancia. */
   .nav nav > a:nth-child(-n+3){display:none}
   .heroe{grid-template-columns:1fr;gap:40px;padding-block:52px 56px}
   .retrato{padding-top:0;max-width:440px}
-  .c3,.c5{grid-template-columns:1fr 1fr}
+  .c3{grid-template-columns:1fr 1fr}
   .hallazgo{grid-template-columns:1fr;padding:24px;gap:28px}
   section{padding:56px 0}
 }
 @media (max-width:560px){
-  .c3,.c5{grid-template-columns:1fr}
-  .paneles{grid-template-columns:minmax(0,360px)}
+  .c3{grid-template-columns:1fr}
   /* En un teléfono el menú se apilaba en dos renglones. Los anclajes están a un
      scroll de distancia; el link al código no. El cambio de idioma tampoco: si
      se esconde, quien entra en el idioma equivocado desde el teléfono no tiene
@@ -291,12 +289,8 @@ footer a:hover{color:var(--texto)}
       <span>un instrumento de</span>
       <a href="https://github.com/legiosai" aria-label="Legios"><img src="../legios.svg" alt="Legios" width="104" height="34"></a>
     </div>
-    <h1>Enterate antes de chocarte contra el límite.</h1>
-    <p class="bajada">
-      Los que hay leen una credencial: la del directorio por defecto. Éste lee
-      todos tus perfiles, más Codex y opencode, directo del disco y sin llamadas a la red.
-    </p>
-    <p class="creditos">Construido por <b>Valentín&nbsp;Torassa</b> y <b>Sol&nbsp;Soletti</b></p>
+    <h1>Enterate antes de quedarte sin cuota.</h1>
+    <p class="bajada">Todos tus perfiles de Claude Code, más Codex y opencode, leídos directo del disco y sin llamadas a la red.</p>
     <div class="so" role="tablist" aria-label="Sistema operativo">
       <button role="tab" aria-selected="true" data-so="mac">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h6v6H9z"/><path d="M9 9V7a2 2 0 1 0-2 2z"/><path d="M15 9V7a2 2 0 1 1 2 2z"/><path d="M9 15v2a2 2 0 1 1-2-2z"/><path d="M15 15v2a2 2 0 1 0 2-2z"/></svg>macOS</button>
@@ -314,10 +308,10 @@ footer a:hover{color:var(--texto)}
   </div>
   <div class="retrato">
     <figure class="barra-foto">
-      <img src="../img/item.png" width="213" height="36" alt="El item de quartermaster en la barra de arriba de GNOME: por cada una de tres cuentas, la marca del proveedor, un medidor vertical y el porcentaje que queda: 68, 73 y 50.">
+      <img src="../img/item.png" width="260" height="44" alt="El item de quartermaster en la barra de arriba de GNOME: por cada una de tres cuentas, la marca del proveedor, un medidor vertical y el porcentaje que queda: 68, 73 y 50.">
     </figure>
-    <div class="marco"><img src="../img/panel.png" width="360" height="201" alt="El panel de quartermaster: la cuota que queda en tres cuentas —main, teams y codex— para la sesión, la semana y Fable, cada una con la hora en que reinicia."></div>
-    <p class="pie">Un medidor por cuenta arriba. El panel completo a un click.</p>
+    <div class="marco"><img src="../img/panel.png" width="540" height="302" alt="El panel de quartermaster: la cuota que queda en tres cuentas —main, teams y codex— para la sesión, la semana y Fable, cada una con la hora en que reinicia."></div>
+    <p class="pie">Un medidor y un número por cuenta. El panel, a un click.</p>
   </div>
 </div>
 
@@ -325,25 +319,19 @@ footer a:hover{color:var(--texto)}
   <div class="env">
     <div class="titulo">
       <h2>Los monitores leen una credencial. Vos tenés tres cuentas.</h2>
-      <p>
-        Claude Code soporta varios perfiles con <code>CLAUDE_CONFIG_DIR</code>, y cada uno
-        tiene su cuenta y su credencial. Un asiento de trabajo y una suscripción personal
-        en la misma laptop es lo normal. Lo que existe lee <b>una</b>: la del directorio por
-        defecto — que suele ser justo el que está vacío.
-      </p>
     </div>
     <div class="rejilla c3">
       <div class="tarjeta">
         <h3>Todos los perfiles</h3>
-        <p>Descubre cada <code>CLAUDE_CONFIG_DIR</code> de la máquina, no sólo <code>~/.claude</code>. Y suma Codex y los proveedores que guarda opencode.</p>
+        <p>Cada <code>CLAUDE_CONFIG_DIR</code> de la máquina, más Codex y opencode.</p>
       </div>
       <div class="tarjeta">
         <h3>Sin red</h3>
-        <p>El número sale de <code>cachedUsageUtilization</code>, donde Claude Code deja la última respuesta del servidor. De las credenciales sólo mira si existen y cuándo vencen; un token sale de la máquina sólo con <code>--refrescar</code> o <code>--calentar</code>.</p>
+        <p>Los números salen de lo que cada herramienta ya dejó en el disco. Un token sale de la máquina sólo con <code>--refrescar</code> o <code>--calentar</code>.</p>
       </div>
       <div class="tarjeta">
         <h3>Y te avisa</h3>
-        <p>Al cruzar el 80 % y el 95 %, cuando la proyección dice que chocás <em>antes</em> del reinicio, y —lo más útil— cuando te liberás.</p>
+        <p>Al 80 % y al 95 %, cuando a este ritmo te quedás sin cuota <em>antes</em> del reinicio, y cuando te liberás.</p>
       </div>
     </div>
   </div>
@@ -353,11 +341,7 @@ footer a:hover{color:var(--texto)}
   <div class="env">
     <div class="titulo">
       <h2>El hallazgo que lo justifica</h2>
-      <p>
-        Dentro de <code>limits[]</code> hay barras que <b>no tienen clave propia arriba</b>.
-        Leyendo sólo las dos famosas se veía una cuenta cómoda. La que realmente frenaba
-        iba 67 puntos más arriba, con aviso del servidor.
-      </p>
+      <p>Dentro de <code>limits[]</code> hay barras que <b>no tienen clave propia</b>. La que estaba por frenar esta cuenta iba 67 puntos más arriba, y ningún monitor la mostraba.</p>
     </div>
     <div class="hallazgo">
       <div class="barras">
@@ -375,12 +359,8 @@ footer a:hover{color:var(--texto)}
         </div>
       </div>
       <div>
-        <h3>67 puntos de diferencia que se ven cómodos</h3>
-        <p>
-          Esa barra estaba marcada <code>warning</code> por el propio servidor y no aparecía
-          en ningún monitor, porque no tiene una clave con nombre propio: vive adentro de la
-          lista. quartermaster muestra la que frena <em>antes</em>, sea cual sea.
-        </p>
+        <h3>67 puntos de diferencia, y parecía tranquila</h3>
+        <p>El propio servidor la había marcado <code>warning</code>. quartermaster muestra la que frena <em>antes</em>, sea cual sea.</p>
       </div>
     </div>
   </div>
@@ -392,60 +372,21 @@ footer a:hover{color:var(--texto)}
       <h2>Donde ya estás mirando</h2>
       <p>El mismo número, dibujado para cada escritorio. No hay una app que abrir.</p>
     </div>
-    <div class="rejilla c5">
-      <div class="tarjeta">
-        <h3>GNOME</h3>
-        <p>Un medidor y un número por cuenta en la barra, y el panel a un click con su extensión.</p>
-        <p><code>make indicador</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>macOS</h3>
-        <p>La barra de menú, con el mismo panel, el mismo medidor y el mismo número.</p>
-        <p><code>make barra</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>Windows</h3>
-        <p>La bandeja: un ícono por cuenta, con su medidor y su número. Anda desde WSL.</p>
-        <p><code>make tray</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>El navegador</h3>
-        <p>Un tablero local, sólo en <code>127.0.0.1</code>, con todas las ventanas de cuota y sus reinicios.</p>
-        <p><code>qm-web</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>La terminal</h3>
-        <p>Una tabla, o una línea para tu statusline. Y <code>--json</code> para scripts.</p>
-        <p><code>qm --statusline</code></p>
-      </div>
-    </div>
-    <div class="galeria tiras">
+    <div class="galeria escritorios">
       <figure>
         <div class="tira"><img src="../img/item.png" width="260" height="44" loading="lazy" alt="El item de quartermaster en la barra de arriba de GNOME, con una marca, un medidor y un número por cuenta."></div>
-        <figcaption><b>GNOME</b> · un medidor y un número por cuenta</figcaption>
+        <img class="panel" src="../img/panel.png" width="360" height="201" loading="lazy" alt="El panel en GNOME: la cuota que queda en tres cuentas y cuándo reinicia cada una.">
+        <figcaption><b>GNOME</b> · barra y panel · <code>make indicador</code></figcaption>
       </figure>
       <figure>
         <div class="tira"><img src="../img/macos-item.png" width="288" height="44" loading="lazy" alt="El item de quartermaster en la barra de menú de macOS, con una marca, un medidor y un número por cuenta."></div>
-        <figcaption><b>macOS</b> · lo mismo, en la barra de menú</figcaption>
+        <img class="panel" src="../img/macos-panel.png" width="363" height="184" loading="lazy" alt="El mismo panel en el menú de macOS: la cabecera y la primera cuenta, con sus porcentajes de sesión, semana y Fable.">
+        <figcaption><b>macOS</b> · barra de menú y menú · <code>make barra</code></figcaption>
       </figure>
       <figure>
         <div class="tira"><img src="../img/windows-bandeja.png" width="288" height="44" loading="lazy" alt="Los íconos de quartermaster en el área de notificación de Windows: el general y uno por cuenta, con su medidor y su número. Una cuenta sin lectura muestra la marca de su proveedor."></div>
-        <figcaption><b>Windows</b> · un ícono por cuenta, en la bandeja</figcaption>
-      </figure>
-    </div>
-
-    <div class="galeria paneles">
-      <figure>
-        <img src="../img/panel.png" width="360" height="201" loading="lazy" alt="El panel en GNOME: la cuota que queda en tres cuentas y cuándo reinicia cada una.">
-        <figcaption><b>GNOME</b> · el panel, a un click de la barra</figcaption>
-      </figure>
-      <figure>
-        <img src="../img/macos-panel.png" width="363" height="184" loading="lazy" alt="El mismo panel en el menú de macOS: la cabecera y la primera cuenta, con sus porcentajes de sesión, semana y Fable.">
-        <figcaption><b>macOS</b> · el mismo panel, en el menú</figcaption>
-      </figure>
-      <figure>
-        <img src="../img/windows-panel.png" width="360" height="203" loading="lazy" alt="El mismo panel en Windows: la cabecera y la primera cuenta como una tarjeta.">
-        <figcaption><b>Windows</b> · el mismo panel, desde la bandeja</figcaption>
+        <img class="panel" src="../img/windows-panel.png" width="350" height="203" loading="lazy" alt="El mismo panel en Windows: la cabecera y la primera cuenta como una tarjeta.">
+        <figcaption><b>Windows</b> · bandeja y panel · <code>make tray</code></figcaption>
       </figure>
     </div>
 
@@ -457,9 +398,12 @@ footer a:hover{color:var(--texto)}
       <figcaption><b>Navegador</b> · <code>qm-web</code>, el tablero en <code>127.0.0.1</code></figcaption>
     </figure>
 
-    <pre><span class="p">$</span> qm --breve
+    <figure class="terminal">
+      <pre><span class="p">$</span> qm --breve
 main 46/89%! · teams 36/60%! · codex 50/100%!
 <span class="c"># sesión/semana por cuenta. «!» es una barra que el servidor marcó con aviso.</span></pre>
+      <figcaption><b>Terminal</b> · una tabla, una línea para tu statusline, o <code>--json</code></figcaption>
+    </figure>
   </div>
 </section>
 
@@ -467,7 +411,7 @@ main 46/89%! · teams 36/60%! · codex 50/100%!
   <div class="env">
     <div class="titulo">
       <h2>Ponerlo a andar</h2>
-      <p>No hay paso de compilación: <code>qm</code> lee el TypeScript directo, y por eso pide Node ≥ 22.6.</p>
+      <p>Sin paso de compilación. Pide Node ≥ 22.6.</p>
     </div>
     <div class="pestanas" role="tablist">
       <button role="tab" aria-selected="true" data-t="brew">Homebrew</button>
@@ -503,9 +447,7 @@ main 46/89%! · teams 36/60%! · codex 50/100%!
 <span class="p">$</span> make instalar   <span class="c"># deja `qm` en ~/.local/bin</span></pre>
     <p class="nota">
       El repo de apt está firmado y vive en esta misma página, así que
-      <code>apt upgrade</code> trae la versión nueva sola. El lanzador busca un Node
-      que sirva en el <code>PATH</code> y en nvm; si no encuentra ninguno, lo dice y
-      explica cómo conseguirlo.
+      <code>apt upgrade</code> trae cada versión nueva.
     </p>
   </div>
 </section>

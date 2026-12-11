@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <defs><linearGradient id="qm" gradientUnits="userSpaceOnUse" x1="14" y1="46" x2="50" y2="14">
-    <stop offset="0" stop-color="#2fbf71"/><stop offset=".5" stop-color="#f2b134"/><stop offset="1" stop-color="#e2483d"/>
-  </linearGradient></defs>
-  <path d="M32 11A21 21 0 1 1 13.9 43" fill="none" stroke="url(#qm)" stroke-width="11" stroke-linecap="round"/>
-  <path d="M41 41 52 52" fill="none" stroke="url(#qm)" stroke-width="11" stroke-linecap="round"/>
+  <!-- La marca de la cabecera, en una sola tinta: negra en una barra de
+       pestañas clara y blanca en una oscura. El degradé verde-rojo se queda en
+       logo.svg; en la página el color es sólo para los niveles. -->
+  <style>g{stroke:#0a0a0a}@media (prefers-color-scheme:dark){g{stroke:#fff}}</style>
+  <g fill="none" stroke-width="11" stroke-linecap="round">
+    <path d="M32 11A21 21 0 1 1 13.9 43"/>
+    <path d="M41 41 52 52"/>
+  </g>
 </svg>

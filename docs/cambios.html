@@ -58,7 +58,7 @@ body{
 .env{max-width:var(--ancho);margin:0 auto;padding:0 24px}
 a{color:inherit}
 h1,h2{font-weight:500;margin:0}
-h1{font-size:clamp(40px,5.4vw,68px);line-height:1.02;letter-spacing:-.055em;max-width:13ch}
+h1{font-size:clamp(40px,5.2vw,64px);line-height:1.02;letter-spacing:-.055em;max-width:13ch}
 h2{font-size:clamp(28px,3.3vw,40px);line-height:1.08;letter-spacing:-.045em}
 h3{font-size:16px;font-weight:600;letter-spacing:-.02em;margin:0;line-height:1.3}
 p{margin:0}
@@ -96,7 +96,7 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
   box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 
 /* ── héroe ── */
-.heroe{padding-block:76px 68px;display:grid;grid-template-columns:1.18fr .82fr;gap:56px;align-items:start}
+.heroe{padding-block:76px 68px;display:grid;grid-template-columns:1.04fr .96fr;gap:56px;align-items:start}
 .heroe p.bajada{color:var(--medio);font-size:17px;margin-top:22px;max-width:46ch}
 /* El nombre, y de quién es. El logotipo de Legios va acá y no sólo en el pie:
    es la primera cosa que se lee. */
@@ -141,6 +141,7 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
    y, debajo, el panel que abre. Las dos son capturas dibujadas por el
    programa desde un fixture, no fotos de una cuenta. */
 .retrato{display:grid;gap:14px;padding-top:58px}
+.retrato .marco img{border-radius:10px}
 .barra-foto{height:56px;padding:0 14px;display:flex;align-items:center;
   justify-content:flex-end;background:#121212;border:1px solid var(--borde);border-radius:var(--radio)}
 .barra-foto img{height:36px;width:auto;display:block}
@@ -159,10 +160,8 @@ section{padding:72px 0;border-top:1px solid var(--borde)}
    un recuadro alrededor de cada párrafo no le agrega nada. */
 .rejilla{display:grid;gap:32px 28px}
 .c3{grid-template-columns:repeat(3,1fr)}
-.c5{grid-template-columns:repeat(5,1fr)}
 .tarjeta{border-top:1px solid var(--borde2);padding-top:16px}
 .tarjeta p{color:var(--medio);font-size:14.5px;margin-top:8px}
-.tarjeta p:last-child:has(> code:only-child){margin-top:12px;font-size:13px}
 
 /* ── el hallazgo ── */
 .hallazgo{background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:34px;
@@ -186,23 +185,27 @@ figure{margin:0}
 figcaption{color:var(--tenue);font-size:12.5px;margin-top:10px}
 figcaption b{color:var(--medio);font-weight:500}
 figcaption code{color:var(--medio)}
-.tiras{grid-template-columns:repeat(3,1fr)}
+/* Un escritorio por columna: arriba lo que se ve en la barra, abajo el panel
+   que abre, y un solo pie con el nombre y cómo se prende. */
+.escritorios{grid-template-columns:repeat(3,minmax(0,1fr))}
+.escritorios figure{display:grid;gap:12px;grid-template-rows:auto 1fr auto}
+.escritorios figcaption{margin-top:0}
+.escritorios .panel{width:100%;height:auto;display:block;border-radius:10px;align-self:start}
 /* El fondo de las tiras es el de la barra de menú de la captura de macOS, que
    viene opaca; la de GNOME es transparente y se apoya en el mismo gris. */
 .tira{height:84px;display:grid;place-items:center;background:#121212;
   border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden}
 .tira img{height:44px;width:auto;display:block}
-.paneles{grid-template-columns:repeat(3,minmax(0,360px));justify-content:space-between;align-items:start}
-.paneles img{width:100%;height:auto;display:block;border-radius:10px}
 .tablero{margin-top:40px}
 .tablero img{width:100%;height:auto;display:block;border:1px solid var(--borde);border-radius:8px}
-@media (max-width:1040px){.tiras{grid-template-columns:1fr}}
+@media (max-width:1040px){.escritorios{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.escritorios{grid-template-columns:minmax(0,440px)}}
 
 pre{margin:0;background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:18px 20px;
   overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;color:var(--texto)}
 pre .c{color:var(--tenue)}
 pre .p{color:var(--tenue)}
-.tablero + pre{margin-top:40px}
+.terminal{margin-top:40px}
 
 /* ── pie ── */
 footer{border-top:1px solid var(--borde);padding:52px 0 40px;color:var(--tenue);font-size:14px}
@@ -217,23 +220,18 @@ footer{border-top:1px solid var(--borde);padding:52px 0 40px;color:var(--tenue);
 footer a{color:var(--medio);text-decoration:none}
 footer a:hover{color:var(--texto)}
 
-@media (max-width:1000px){
-  .c5{grid-template-columns:repeat(3,1fr)}
-  .paneles{grid-template-columns:repeat(2,minmax(0,360px));justify-content:start}
-}
 @media (max-width:900px){
   /* Entre el teléfono y el escritorio los cinco links no entran en un renglón:
      se van primero los tres anclajes, que están a un scroll de distancia. */
   .nav nav > a:nth-child(-n+3){display:none}
   .heroe{grid-template-columns:1fr;gap:40px;padding-block:52px 56px}
   .retrato{padding-top:0;max-width:440px}
-  .c3,.c5{grid-template-columns:1fr 1fr}
+  .c3{grid-template-columns:1fr 1fr}
   .hallazgo{grid-template-columns:1fr;padding:24px;gap:28px}
   section{padding:56px 0}
 }
 @media (max-width:560px){
-  .c3,.c5{grid-template-columns:1fr}
-  .paneles{grid-template-columns:minmax(0,360px)}
+  .c3{grid-template-columns:1fr}
   /* En un teléfono el menú se apilaba en dos renglones. Los anclajes están a un
      scroll de distancia; el link al código no. El cambio de idioma tampoco: si
      se esconde, quien entra en el idioma equivocado desde el teléfono no tiene

@@ -63,7 +63,7 @@ body{
 .env{max-width:var(--ancho);margin:0 auto;padding:0 24px}
 a{color:inherit}
 h1,h2{font-weight:500;margin:0}
-h1{font-size:clamp(40px,5.4vw,68px);line-height:1.02;letter-spacing:-.055em;max-width:13ch}
+h1{font-size:clamp(40px,5.2vw,64px);line-height:1.02;letter-spacing:-.055em;max-width:13ch}
 h2{font-size:clamp(28px,3.3vw,40px);line-height:1.08;letter-spacing:-.045em}
 h3{font-size:16px;font-weight:600;letter-spacing:-.02em;margin:0;line-height:1.3}
 p{margin:0}
@@ -101,7 +101,7 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
   box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 
 /* ── héroe ── */
-.heroe{padding-block:76px 68px;display:grid;grid-template-columns:1.18fr .82fr;gap:56px;align-items:start}
+.heroe{padding-block:76px 68px;display:grid;grid-template-columns:1.04fr .96fr;gap:56px;align-items:start}
 .heroe p.bajada{color:var(--medio);font-size:17px;margin-top:22px;max-width:46ch}
 /* El nombre, y de quién es. El logotipo de Legios va acá y no sólo en el pie:
    es la primera cosa que se lee. */
@@ -146,6 +146,7 @@ header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);
    y, debajo, el panel que abre. Las dos son capturas dibujadas por el
    programa desde un fixture, no fotos de una cuenta. */
 .retrato{display:grid;gap:14px;padding-top:58px}
+.retrato .marco img{border-radius:10px}
 .barra-foto{height:56px;padding:0 14px;display:flex;align-items:center;
   justify-content:flex-end;background:#121212;border:1px solid var(--borde);border-radius:var(--radio)}
 .barra-foto img{height:36px;width:auto;display:block}
@@ -164,10 +165,8 @@ section{padding:72px 0;border-top:1px solid var(--borde)}
    un recuadro alrededor de cada párrafo no le agrega nada. */
 .rejilla{display:grid;gap:32px 28px}
 .c3{grid-template-columns:repeat(3,1fr)}
-.c5{grid-template-columns:repeat(5,1fr)}
 .tarjeta{border-top:1px solid var(--borde2);padding-top:16px}
 .tarjeta p{color:var(--medio);font-size:14.5px;margin-top:8px}
-.tarjeta p:last-child:has(> code:only-child){margin-top:12px;font-size:13px}
 
 /* ── el hallazgo ── */
 .hallazgo{background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:34px;
@@ -191,23 +190,27 @@ figure{margin:0}
 figcaption{color:var(--tenue);font-size:12.5px;margin-top:10px}
 figcaption b{color:var(--medio);font-weight:500}
 figcaption code{color:var(--medio)}
-.tiras{grid-template-columns:repeat(3,1fr)}
+/* Un escritorio por columna: arriba lo que se ve en la barra, abajo el panel
+   que abre, y un solo pie con el nombre y cómo se prende. */
+.escritorios{grid-template-columns:repeat(3,minmax(0,1fr))}
+.escritorios figure{display:grid;gap:12px;grid-template-rows:auto 1fr auto}
+.escritorios figcaption{margin-top:0}
+.escritorios .panel{width:100%;height:auto;display:block;border-radius:10px;align-self:start}
 /* El fondo de las tiras es el de la barra de menú de la captura de macOS, que
    viene opaca; la de GNOME es transparente y se apoya en el mismo gris. */
 .tira{height:84px;display:grid;place-items:center;background:#121212;
   border:1px solid var(--borde);border-radius:var(--radio);overflow:hidden}
 .tira img{height:44px;width:auto;display:block}
-.paneles{grid-template-columns:repeat(3,minmax(0,360px));justify-content:space-between;align-items:start}
-.paneles img{width:100%;height:auto;display:block;border-radius:10px}
 .tablero{margin-top:40px}
 .tablero img{width:100%;height:auto;display:block;border:1px solid var(--borde);border-radius:8px}
-@media (max-width:1040px){.tiras{grid-template-columns:1fr}}
+@media (max-width:1040px){.escritorios{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.escritorios{grid-template-columns:minmax(0,440px)}}
 
 pre{margin:0;background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:18px 20px;
   overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;color:var(--texto)}
 pre .c{color:var(--tenue)}
 pre .p{color:var(--tenue)}
-.tablero + pre{margin-top:40px}
+.terminal{margin-top:40px}
 
 /* ── pie ── */
 footer{border-top:1px solid var(--borde);padding:52px 0 40px;color:var(--tenue);font-size:14px}
@@ -222,23 +225,18 @@ footer{border-top:1px solid var(--borde);padding:52px 0 40px;color:var(--tenue);
 footer a{color:var(--medio);text-decoration:none}
 footer a:hover{color:var(--texto)}
 
-@media (max-width:1000px){
-  .c5{grid-template-columns:repeat(3,1fr)}
-  .paneles{grid-template-columns:repeat(2,minmax(0,360px));justify-content:start}
-}
 @media (max-width:900px){
   /* Entre el teléfono y el escritorio los cinco links no entran en un renglón:
      se van primero los tres anclajes, que están a un scroll de distancia. */
   .nav nav > a:nth-child(-n+3){display:none}
   .heroe{grid-template-columns:1fr;gap:40px;padding-block:52px 56px}
   .retrato{padding-top:0;max-width:440px}
-  .c3,.c5{grid-template-columns:1fr 1fr}
+  .c3{grid-template-columns:1fr 1fr}
   .hallazgo{grid-template-columns:1fr;padding:24px;gap:28px}
   section{padding:56px 0}
 }
 @media (max-width:560px){
-  .c3,.c5{grid-template-columns:1fr}
-  .paneles{grid-template-columns:minmax(0,360px)}
+  .c3{grid-template-columns:1fr}
   /* En un teléfono el menú se apilaba en dos renglones. Los anclajes están a un
      scroll de distancia; el link al código no. El cambio de idioma tampoco: si
      se esconde, quien entra en el idioma equivocado desde el teléfono no tiene
@@ -291,11 +289,7 @@ footer a:hover{color:var(--texto)}
       <a href="https://github.com/legiosai" aria-label="Legios"><img src="legios.svg" alt="Legios" width="104" height="34"></a>
     </div>
     <h1>Find out before you hit the wall.</h1>
-    <p class="bajada">
-      The ones out there read one credential: the default directory's. This one
-      reads every profile you have, plus Codex and opencode — straight from disk, with no network call.
-    </p>
-    <p class="creditos">Built by <b>Valentín&nbsp;Torassa</b> and <b>Sol&nbsp;Soletti</b></p>
+    <p class="bajada">Every Claude Code profile, plus Codex and opencode, read straight from disk with no network call.</p>
     <div class="so" role="tablist" aria-label="Operating system">
       <button role="tab" aria-selected="true" data-so="mac">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h6v6H9z"/><path d="M9 9V7a2 2 0 1 0-2 2z"/><path d="M15 9V7a2 2 0 1 1 2 2z"/><path d="M9 15v2a2 2 0 1 1-2-2z"/><path d="M15 15v2a2 2 0 1 0 2-2z"/></svg>macOS</button>
@@ -313,10 +307,10 @@ footer a:hover{color:var(--texto)}
   </div>
   <div class="retrato">
     <figure class="barra-foto">
-      <img src="img/item.png" width="213" height="36" alt="The quartermaster item in the GNOME top bar: for each of three accounts, the provider's mark, a vertical meter and the percentage left — 68, 73 and 50.">
+      <img src="img/item.png" width="260" height="44" alt="The quartermaster item in the GNOME top bar: for each of three accounts, the provider's mark, a vertical meter and the percentage left — 68, 73 and 50.">
     </figure>
-    <div class="marco"><img src="img/panel.png" width="360" height="201" alt="The quartermaster panel: the quota left in three accounts —main, teams and codex— for the session, the week and Fable, each with the time it resets."></div>
-    <p class="pie">One meter per account up top. The full panel one click away.</p>
+    <div class="marco"><img src="img/panel.png" width="540" height="302" alt="The quartermaster panel: the quota left in three accounts —main, teams and codex— for the session, the week and Fable, each with the time it resets."></div>
+    <p class="pie">A meter and a number per account. The panel, one click away.</p>
   </div>
 </div>
 
@@ -324,25 +318,19 @@ footer a:hover{color:var(--texto)}
   <div class="env">
     <div class="titulo">
       <h2>Monitors read one credential. You have three accounts.</h2>
-      <p>
-        Claude Code supports several profiles through <code>CLAUDE_CONFIG_DIR</code>, and each
-        one has its own account and its own credential. A work seat and a personal
-        subscription on the same laptop is ordinary. What exists reads <b>one</b>: the default
-        directory's — which tends to be exactly the empty one.
-      </p>
     </div>
     <div class="rejilla c3">
       <div class="tarjeta">
         <h3>Every profile</h3>
-        <p>It finds every <code>CLAUDE_CONFIG_DIR</code> on the machine, not just <code>~/.claude</code>. Plus Codex and the providers opencode stores.</p>
+        <p>Every <code>CLAUDE_CONFIG_DIR</code> on the machine, plus Codex and opencode.</p>
       </div>
       <div class="tarjeta">
         <h3>No network</h3>
-        <p>The number comes from <code>cachedUsageUtilization</code>, where Claude Code leaves the server's last answer. Credentials are only checked for whether they exist and when they expire; a token leaves the machine only with <code>--refrescar</code> or <code>--calentar</code>.</p>
+        <p>The numbers come from what each tool already left on disk. A token leaves the machine only with <code>--refrescar</code> or <code>--calentar</code>.</p>
       </div>
       <div class="tarjeta">
         <h3>And it warns you</h3>
-        <p>At 80% and 95%, when the projection says you hit the wall <em>before</em> the reset, and — most usefully — when you are free again.</p>
+        <p>At 80% and 95%, when you are on pace to run out <em>before</em> the reset, and when you are free again.</p>
       </div>
     </div>
   </div>
@@ -352,11 +340,7 @@ footer a:hover{color:var(--texto)}
   <div class="env">
     <div class="titulo">
       <h2>The finding that justifies it</h2>
-      <p>
-        Inside <code>limits[]</code> there are bars with <b>no named key of their own</b>.
-        Reading only the two famous ones showed a comfortable account. The one actually
-        about to stop it was 67 points higher, flagged by the server.
-      </p>
+      <p>Inside <code>limits[]</code> there are bars with <b>no named key of their own</b>. The one about to stop this account was 67 points higher, and no monitor showed it.</p>
     </div>
     <div class="hallazgo">
       <div class="barras">
@@ -374,12 +358,8 @@ footer a:hover{color:var(--texto)}
         </div>
       </div>
       <div>
-        <h3>67 points of difference, and it looks calm</h3>
-        <p>
-          That bar was marked <code>warning</code> by the server itself and showed up in no
-          monitor, because it has no named key: it lives inside the list. quartermaster shows
-          whichever one stops you <em>first</em>.
-        </p>
+        <h3>67 points of difference, and it looked calm</h3>
+        <p>The server itself had marked it <code>warning</code>. quartermaster shows whichever bar stops you <em>first</em>.</p>
       </div>
     </div>
   </div>
@@ -391,60 +371,21 @@ footer a:hover{color:var(--texto)}
       <h2>Where you are already looking</h2>
       <p>The same number, drawn for each desktop. There is no app to open.</p>
     </div>
-    <div class="rejilla c5">
-      <div class="tarjeta">
-        <h3>GNOME</h3>
-        <p>One meter and one number per account in the top bar, and the panel on one click with its own extension.</p>
-        <p><code>make indicador</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>macOS</h3>
-        <p>The menu bar, with the same panel, the same meter and the same number.</p>
-        <p><code>make barra</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>Windows</h3>
-        <p>The notification area: one icon per account, with its meter and its number. Native, or from WSL.</p>
-        <p><code>make tray</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>The browser</h3>
-        <p>One local dashboard on <code>127.0.0.1</code> for every quota window and its reset.</p>
-        <p><code>qm-web</code></p>
-      </div>
-      <div class="tarjeta">
-        <h3>The terminal</h3>
-        <p>A table, or one line for your statusline. And <code>--json</code> for scripts.</p>
-        <p><code>qm --statusline</code></p>
-      </div>
-    </div>
-    <div class="galeria tiras">
+    <div class="galeria escritorios">
       <figure>
         <div class="tira"><img src="img/item.png" width="260" height="44" loading="lazy" alt="The quartermaster item in the GNOME top bar, with one mark, one meter and one number per account."></div>
-        <figcaption><b>GNOME</b> · a meter and a number per account</figcaption>
+        <img class="panel" src="img/panel.png" width="360" height="201" loading="lazy" alt="The panel on GNOME: the quota left in three accounts and when each one resets.">
+        <figcaption><b>GNOME</b> · top bar and panel · <code>make indicador</code></figcaption>
       </figure>
       <figure>
         <div class="tira"><img src="img/macos-item.png" width="288" height="44" loading="lazy" alt="The quartermaster item in the macOS menu bar, with one mark, one meter and one number per account."></div>
-        <figcaption><b>macOS</b> · the same, in the menu bar</figcaption>
+        <img class="panel" src="img/macos-panel.png" width="363" height="184" loading="lazy" alt="The same panel in the macOS menu: the header and the first account, with its session, weekly and Fable percentages.">
+        <figcaption><b>macOS</b> · menu bar and menu · <code>make barra</code></figcaption>
       </figure>
       <figure>
         <div class="tira"><img src="img/windows-bandeja.png" width="288" height="44" loading="lazy" alt="The quartermaster icons in the Windows notification area: the general icon and one per account, with its meter and its number. An account with no reading shows its provider's mark."></div>
-        <figcaption><b>Windows</b> · one icon per account, in the tray</figcaption>
-      </figure>
-    </div>
-
-    <div class="galeria paneles">
-      <figure>
-        <img src="img/panel.png" width="360" height="201" loading="lazy" alt="The panel on GNOME: the quota left in three accounts and when each one resets.">
-        <figcaption><b>GNOME</b> · the panel, one click from the bar</figcaption>
-      </figure>
-      <figure>
-        <img src="img/macos-panel.png" width="363" height="184" loading="lazy" alt="The same panel in the macOS menu: the header and the first account, with its session, weekly and Fable percentages.">
-        <figcaption><b>macOS</b> · the same panel, in the menu</figcaption>
-      </figure>
-      <figure>
-        <img src="img/windows-panel.png" width="360" height="203" loading="lazy" alt="The same panel on Windows: the header and the first account as a card.">
-        <figcaption><b>Windows</b> · the same panel, from the tray</figcaption>
+        <img class="panel" src="img/windows-panel.png" width="350" height="203" loading="lazy" alt="The same panel on Windows: the header and the first account as a card.">
+        <figcaption><b>Windows</b> · tray and panel · <code>make tray</code></figcaption>
       </figure>
     </div>
 
@@ -456,9 +397,12 @@ footer a:hover{color:var(--texto)}
       <figcaption><b>Browser</b> · <code>qm-web</code>, the dashboard on <code>127.0.0.1</code></figcaption>
     </figure>
 
-    <pre><span class="p">$</span> qm --breve
+    <figure class="terminal">
+      <pre><span class="p">$</span> qm --breve
 main 46/89%! · teams 36/60%! · codex 50/100%!
 <span class="c"># session/week per account. "!" is a bar the server flagged with a warning.</span></pre>
+      <figcaption><b>Terminal</b> · a table, one line for your statusline, or <code>--json</code></figcaption>
+    </figure>
   </div>
 </section>
 
@@ -466,7 +410,7 @@ main 46/89%! · teams 36/60%! · codex 50/100%!
   <div class="env">
     <div class="titulo">
       <h2>Getting it running</h2>
-      <p>There is no build step: <code>qm</code> reads its TypeScript directly, which is why it asks for Node ≥ 22.6.</p>
+      <p>No build step. It needs Node ≥ 22.6.</p>
     </div>
     <div class="pestanas" role="tablist">
       <button role="tab" aria-selected="true" data-t="brew">Homebrew</button>
@@ -502,9 +446,7 @@ main 46/89%! · teams 36/60%! · codex 50/100%!
 <span class="p">$</span> make instalar   <span class="c"># puts `qm` in ~/.local/bin</span></pre>
     <p class="nota">
       The apt repo is signed and lives on this same page, so
-      <code>apt upgrade</code> brings the new version by itself. The launcher looks for a
-      usable Node on the <code>PATH</code> and in nvm; if it finds none, it says so and
-      explains how to get one.
+      <code>apt upgrade</code> brings each new version.
     </p>
   </div>
 </section>
