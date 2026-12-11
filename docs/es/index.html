@@ -192,7 +192,7 @@ figure{margin:0}
 figcaption{color:var(--tenue);font-size:12.5px;margin-top:10px}
 figcaption b{color:var(--medio);font-weight:500}
 figcaption code{color:var(--medio)}
-.tiras{grid-template-columns:repeat(2,1fr)}
+.tiras{grid-template-columns:repeat(3,1fr)}
 /* El fondo de las tiras es el de la barra de menú de la captura de macOS, que
    viene opaca; la de GNOME es transparente y se apoya en el mismo gris. */
 .tira{height:84px;display:grid;place-items:center;background:#121212;
@@ -202,7 +202,7 @@ figcaption code{color:var(--medio)}
 .paneles img{width:100%;height:auto;display:block;border-radius:10px}
 .tablero{margin-top:40px}
 .tablero img{width:100%;height:auto;display:block;border:1px solid var(--borde);border-radius:8px}
-@media (max-width:700px){.tiras{grid-template-columns:1fr}}
+@media (max-width:1040px){.tiras{grid-template-columns:1fr}}
 
 pre{margin:0;background:var(--sup);border:1px solid var(--borde);border-radius:8px;padding:18px 20px;
   overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;color:var(--texto)}
@@ -422,11 +422,15 @@ footer a:hover{color:var(--texto)}
     <div class="galeria tiras">
       <figure>
         <div class="tira"><img src="../img/item.png" width="260" height="44" loading="lazy" alt="El item de quartermaster en la barra de arriba de GNOME, con una marca, un medidor y un número por cuenta."></div>
-        <figcaption><b>GNOME</b> · un medidor por cuenta, arriba a la derecha</figcaption>
+        <figcaption><b>GNOME</b> · un medidor y un número por cuenta</figcaption>
       </figure>
       <figure>
-        <div class="tira"><img src="../img/macos-item.png" width="166" height="44" loading="lazy" alt="El item de quartermaster en la barra de menú de macOS, con una marca y un medidor por cuenta."></div>
-        <figcaption><b>macOS</b> · un medidor por cuenta en la barra de menú</figcaption>
+        <div class="tira"><img src="../img/macos-item.png" width="288" height="44" loading="lazy" alt="El item de quartermaster en la barra de menú de macOS, con una marca, un medidor y un número por cuenta."></div>
+        <figcaption><b>macOS</b> · lo mismo, en la barra de menú</figcaption>
+      </figure>
+      <figure>
+        <div class="tira"><img src="../img/windows-bandeja.png" width="288" height="44" loading="lazy" alt="Los íconos de quartermaster en el área de notificación de Windows: el general y uno por cuenta, con su medidor y su número. Una cuenta sin lectura muestra la marca de su proveedor."></div>
+        <figcaption><b>Windows</b> · un ícono por cuenta, en la bandeja</figcaption>
       </figure>
     </div>
 
