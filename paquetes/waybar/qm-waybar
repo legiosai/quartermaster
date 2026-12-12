@@ -37,22 +37,48 @@ function morirCon(texto, detalle) {
   process.exit(0);
 }
 
+// El idioma lo decide qm y llega en `estado.idioma`. Hasta tener el JSON sólo
+// se sabe lo que se pidió a mano; sin eso, inglés, que es el de los rótulos.
+let idioma = process.env.QM_IDIOMA === 'es' ? 'es' : 'en';
+const tr = (es, en) => (idioma === 'es' ? es : en);
+
+// --breve no lee transcripciones: tarda milisegundos, que es lo que hace falta
+// en algo que se redibuja cada minuto. --idioma-defecto=en: inglés salvo que el
+// usuario haya fijado otro (qm --fijar-idioma=, QM_IDIOMA).
+const correrQm = (extra) => execFileSync(QM, ['--json', '--breve', extra], {
+  encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'pipe'],
+});
+
 let crudo;
 try {
-  // --breve no lee transcripciones: tarda milisegundos, que es lo que hace
-  // falta en algo que se redibuja cada minuto.
-  crudo = execFileSync(QM, ['--json', '--breve', '--idioma=en'], { encoding: 'utf8', maxBuffer: 8 << 20 });
+  crudo = correrQm('--idioma-defecto=en');
 } catch (e) {
-  const detalle = (e.stderr || e.message || '').toString().trim().split('\n')[0];
-  morirCon('qm ?', detalle || 'Could not run qm');
+  // Este archivo se copia a mano y no viaja con qm: puede tocarle un qm de
+  // antes de --idioma-defecto, que la rechaza. Ahí se pide como antes, en
+  // inglés, en vez de dejar la barra en «qm ?». El aviso de opción
+  // desconocida sale por stdout, no por stderr: se miran los dos.
+  let error = e;
+  if ((String(e.stderr ?? '') + String(e.stdout ?? '')).includes('--idioma-defecto')) {
+    try {
+      crudo = correrQm('--idioma=en');
+      error = null;
+    } catch (e2) {
+      error = e2;
+    }
+  }
+  if (error) {
+    const detalle = (error.stderr || error.message || '').toString().trim().split('\n')[0];
+    morirCon('qm ?', detalle || tr('No se pudo correr qm', 'Could not run qm'));
+  }
 }
 
 let estado;
 try {
   estado = JSON.parse(crudo);
 } catch {
-  morirCon('qm ?', 'qm returned invalid JSON');
+  morirCon('qm ?', tr('qm devolvió un JSON inválido', 'qm returned invalid JSON'));
 }
+if (estado.idioma === 'es' || estado.idioma === 'en') idioma = estado.idioma;
 
 // El nombre corto, igual que nombreCorto() en src/core/config.ts:
 // `.claude-teams` → `teams`, y el perfil por defecto → `main`.
@@ -83,13 +109,13 @@ function remaining(w) {
   return Math.max(0, Math.min(100, 100 - w.porcentaje));
 }
 function label(w) {
-  if (w.alcance) return w.alcance + (w.grupo === 'weekly' ? ' weekly' : '');
-  if (['session','five_hour'].includes(w.clave)) return 'Session';
-  if (['weekly_all','seven_day'].includes(w.clave)) return 'Weekly';
+  if (w.alcance) return w.alcance + (w.grupo === 'weekly' ? tr(' semanal', ' weekly') : '');
+  if (['session','five_hour'].includes(w.clave)) return tr('Sesión', 'Session');
+  if (['weekly_all','seven_day'].includes(w.clave)) return tr('Semanal', 'Weekly');
   return w.nombre || w.clave;
 }
 const profiles = estado.perfiles ?? [];
-if (!profiles.length) morirCon('No profiles', 'No profiles found on this machine.');
+if (!profiles.length) morirCon(tr('Sin perfiles', 'No profiles'), tr('No hay perfiles en esta máquina.', 'No profiles found on this machine.'));
 const named = p => mark(p) + escape(nombreCorto(p.perfil));
 const chosen = estado.frenaPrimero;
 const leader = chosen && profiles.find(p => p.perfil === chosen.perfil && (!chosen.producto || chosen.producto === p.producto));
@@ -100,20 +126,20 @@ function compact(p) {
   return escape(nombreCorto(p.perfil)) + ' ' + mark(p) + meter + (n == null ? '' : ' ' + n + '%');
 }
 const text = (todo || !leader ? profiles : [leader]).map(compact).join(' · ');
-const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'});
+const date = new Intl.DateTimeFormat(tr('es', 'en-US'),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'});
 const tooltip = profiles.map(p => {
   const q = p.cuota;
   const lines = ['<b>' + named(p) + '</b> · ' + escape(p.producto)];
-  if (q.barraAlternativa) lines.push('Meter · ' + escape(label(q.barraAlternativa)));
+  if (q.barraAlternativa) lines.push(tr('Medidor · ', 'Meter · ') + escape(label(q.barraAlternativa)));
   const windows = q.ventanas ?? q.mostrar ?? [];
-  if (!windows.length) lines.push(escape(q.frase || 'No quota reading'));
+  if (!windows.length) lines.push(escape(q.frase || tr('Sin lectura de cuota', 'No quota reading')));
   for (const w of windows) {
     const free = remaining(w);
     const age = (now - Date.parse(w.medidoEn || q.medidoEn)) / 3600000;
-    const reset = w.reinicia && Number.isFinite(Date.parse(w.reinicia)) ? date.format(new Date(w.reinicia)) : 'unknown';
-    lines.push(escape(label(w)) + '  ' + (free == null ? 'No current reading' : free + '% left · resets ' + reset + (age >= 6 ? ' · ' + Math.floor(age) + ' h ago' : '')));
+    const reset = w.reinicia && Number.isFinite(Date.parse(w.reinicia)) ? date.format(new Date(w.reinicia)) : tr('desconocido', 'unknown');
+    lines.push(escape(label(w)) + '  ' + (free == null ? tr('Sin lectura actual', 'No current reading') : free + tr('% libre · reinicia ', '% left · resets ') + reset + (age >= 6 ? ' · ' + tr('hace ' + Math.floor(age) + ' h', Math.floor(age) + ' h ago') : '')));
   }
-  if (p.relevancia?.dormida) lines.push('Inactive' + (p.relevancia.porque?.length ? ' · ' + escape(p.relevancia.porque.join(' · ')) : ''));
+  if (p.relevancia?.dormida) lines.push(tr('Inactiva', 'Inactive') + (p.relevancia.porque?.length ? ' · ' + escape(p.relevancia.porque.join(' · ')) : ''));
   return lines.join('\n');
 }).join('\n\n');
 const governing = leader?.cuota.barraAlternativa ?? leader?.cuota.frena;

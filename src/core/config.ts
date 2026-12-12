@@ -34,6 +34,11 @@ export interface Config {
   readonly ocultar: string[];
   /** Sin el campo, o con un valor desconocido, es `basica`: nadie ve un cambio que no pidió. */
   readonly apariencia?: Apariencia;
+  /**
+   * El idioma elegido con `qm --fijar-idioma=`. Sin el campo decide el locale
+   * (o el idioma por defecto que pida el panel): nadie ve un cambio que no pidió.
+   */
+  readonly idioma?: 'es' | 'en';
 }
 
 export const RUTA_CONFIG = join(
@@ -52,6 +57,7 @@ export function leerConfigUsuario(): Config {
       mostrar: lista(j['mostrar']),
       ocultar: lista(j['ocultar']) ?? [],
       apariencia: esApariencia(j['apariencia']) ? j['apariencia'] : 'basica',
+      ...(j['idioma'] === 'es' || j['idioma'] === 'en' ? { idioma: j['idioma'] } : {}),
     };
   } catch {
     // Una config rota no puede dejar a nadie sin números: se ignora y se
@@ -70,6 +76,19 @@ export function leerConfigUsuario(): Config {
  * más.
  */
 export function guardarApariencia(valor: Apariencia, ruta: string = RUTA_CONFIG): void {
+  guardarCampo('apariencia', valor, ruta);
+}
+
+/**
+ * Guarda el idioma de todas las superficies. `auto` borra el campo y vuelve a
+ * decidir el locale (o el idioma por defecto del panel).
+ */
+export function guardarIdioma(valor: 'es' | 'en' | 'auto', ruta: string = RUTA_CONFIG): void {
+  guardarCampo('idioma', valor === 'auto' ? undefined : valor, ruta);
+}
+
+/** Un campo de config.json, con la misma regla para todos: una config rota no se pisa. */
+function guardarCampo(clave: string, valor: string | undefined, ruta: string): void {
   let actual: Record<string, unknown> = {};
   if (existsSync(ruta)) {
     let j: unknown;
@@ -86,8 +105,10 @@ export function guardarApariencia(valor: Apariencia, ruta: string = RUTA_CONFIG)
     }
     actual = j as Record<string, unknown>;
   }
+  const nuevo: Record<string, unknown> = { ...actual, [clave]: valor };
+  if (valor === undefined) delete nuevo[clave];
   mkdirSync(dirname(ruta), { recursive: true });
-  writeFileSync(ruta, `${JSON.stringify({ ...actual, apariencia: valor }, null, 2)}\n`);
+  writeFileSync(ruta, `${JSON.stringify(nuevo, null, 2)}\n`);
 }
 
 /** `.claude-teams` -> `teams`; el perfil por defecto -> `main`. */

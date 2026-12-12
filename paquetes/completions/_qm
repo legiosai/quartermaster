@@ -66,6 +66,8 @@ _arguments -s -S \
   '--mejor[the profile with the most room right now]' \
   '--aviso[UserPromptSubmit hook]' \
   '--idioma=-[the language for this run]:language:(es en)' \
+  '--fijar-idioma=-[save the language for the terminal and waybar]:language:(es en auto)' \
+  '--idioma-defecto=-[language for a panel unless one was chosen]:language:(es en)' \
   '--solo=-[show only these accounts]:accounts:_qm_cuentas' \
   '--ocultar=-[show all but these accounts]:accounts:_qm_cuentas' \
   '--sin-codex[leave the Codex account out]' \
