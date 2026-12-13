@@ -4,7 +4,7 @@
 #
 #   scripts/publicacion.sh traer <ruta>...              # de la rama al checkout
 #   scripts/publicacion.sh guardar <mensaje> <ruta>...  # del checkout a la rama, y push
-#   scripts/publicacion.sh sitio <salida>               # la página: docs/ + lo de la rama
+#   scripts/publicacion.sh sitio <salida>               # la página: docs/ + lo de la rama + sitemap.xml
 #
 # POR QUÉ. GitHub Pages publicaba main:/docs tal cual, así que release.yml (el
 # repo de apt) y descargas.yml (el conteo diario) comiteaban a main para que
@@ -223,8 +223,71 @@ cmd_sitio() {
     fi
   done
 
+  # Después de lo de apt y antes de comprobarlo. Un sitemap que no sale se
+  # avisa y no frena nada: lo que no puede dejar de desplegarse es el repo de
+  # apt, y un buscador sin mapa sigue encontrando la página por sus links.
+  mapa "$out" || aviso "el sitemap no se armó: la página sale sin sitemap.xml"
+
   comprobar "$out"
   echo "sitio armado en $out: $(find "$out" -type f | wc -l) archivos"
+}
+
+# ── el sitemap ──────────────────────────────────────────────────────────
+# Se arma acá y no vive en docs/, porque <lastmod> es una fecha y una fecha
+# escrita a mano miente en la primera release: bumpear.mjs toca las dos
+# landings y hacer-cambios.mjs reescribe la página de cambios. Acá es el día
+# del último commit que tocó cada archivo.
+#
+# La lista tampoco se escribe. Entra toda página de docs/ que declare su
+# canonical, con esa URL, y sus parejas de idioma son los hreflang que ella
+# misma declara: lo que dice el sitemap es lo que dice la página. Una sin
+# canonical, o con noindex, queda afuera.
+#
+# Necesita la historia. En un checkout de un solo commit —el fetch-depth por
+# defecto de actions/checkout— todas las fechas serían la de ese commit; por
+# eso pages.yml la trae entera. Si no está, se avisa y sale igual.
+mapa() {
+  local out=$1 f cabeza canon fecha lista
+  lista=$(mktemp)
+  while IFS= read -r f; do
+    cabeza=$(sed -n '1,/<\/head>/p' "docs/$f")
+    if grep -qi '<meta name="robots"[^>]*noindex' <<< "$cabeza"; then
+      continue
+    fi
+    canon=$(sed -n 's/.*<link rel="canonical" href="\([^"]*\)".*/\1/p' <<< "$cabeza" | sed -n 1p)
+    if [ -z "$canon" ]; then
+      aviso "docs/$f no declara su canonical: queda afuera del sitemap"
+      continue
+    fi
+    printf '%s\t%s\n' "$canon" "$f" >> "$lista"
+  done < <(cd docs && find . -name '*.html' -not -path './apt/*' | sed 's|^\./||')
+  if [ ! -s "$lista" ]; then
+    rm -f "$lista"
+    aviso "ninguna página de docs/ declara su canonical"
+    return 1
+  fi
+  if [ "$(git rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+    aviso "este checkout no trae la historia: las fechas del sitemap son todas la del último commit"
+  fi
+
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?>'
+    echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">'
+    while IFS=$'\t' read -r canon f; do
+      # Una página todavía sin commit —alguien armando el sitio en su máquina—
+      # no tiene fecha en git: va la de hoy.
+      fecha=$(git log -1 --format=%cs -- "docs/$f" 2>/dev/null || true)
+      [ -n "$fecha" ] || fecha=$(date -u +%F)
+      echo '  <url>'
+      echo "    <loc>$canon</loc>"
+      echo "    <lastmod>$fecha</lastmod>"
+      sed -n '1,/<\/head>/s|.*<link rel="alternate" hreflang="\([^"]*\)" href="\([^"]*\)".*|    <xhtml:link rel="alternate" hreflang="\1" href="\2"/>|p' "docs/$f"
+      echo '  </url>'
+    done < <(LC_ALL=C sort "$lista")
+    echo '</urlset>'
+  } > "$out/sitemap.xml"
+  rm -f "$lista"
+  echo "· sitemap.xml: $(grep -c '<loc>' "$out/sitemap.xml") páginas"
 }
 
 # Lo mínimo para que `apt update` y la página anden. Si algo de esto falta, el

@@ -10,7 +10,8 @@
 # docs/ de main, más docs/apt y docs/descargas.json de esa rama. Lo hace
 # `scripts/publicacion.sh sitio`, que además comprueba lo que apt va a mirar
 # —índices, sumas, firmas, que cada .deb del índice esté— y no deja desplegar
-# un repo de apt a medias: si falla, queda el despliegue anterior.
+# un repo de apt a medias: si falla, queda el despliegue anterior. El mismo
+# script escribe sitemap.xml, con la fecha del último commit de cada página.
 #
 # CUÁNDO CORRE:
 #   · con un push a main que toque docs/ (o este archivo, o el script);
@@ -62,6 +63,9 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false   # el repo es público: traer la rama no pide token
+          # La historia entera: el sitemap fecha cada página con el último
+          # commit que la tocó, y con un solo commit todas tendrían la misma.
+          fetch-depth: 0
       - name: armar el sitio
         run: ./scripts/publicacion.sh sitio "$RUNNER_TEMP/sitio"
       - uses: actions/upload-pages-artifact@v5
