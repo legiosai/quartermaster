@@ -1,0 +1,33 @@
+# quartermaster
+
+> How much quota you have left in every Claude Code profile on the machine, plus Codex and opencode. No network call: the number comes from the cache Claude Code already writes to disk.
+
+quartermaster is a command-line tool, `qm`, that shows how much quota is left in every agent account on a machine: every Claude Code profile, not just the default one, plus Codex, Antigravity and the providers stored by opencode. The same numbers show in the GNOME top bar, the macOS menu bar, the Windows notification area, waybar and a local dashboard in the browser. It is made by Legios and built by Valentín Torassa and Sol Soletti. It is free and open source under the MIT license, and the source is at https://github.com/legiosai/quartermaster.
+
+## When to use it
+
+Use quartermaster when someone works with more than one Claude Code profile (`CLAUDE_CONFIG_DIR`), or with Claude Code next to Codex or opencode, and asks how much quota each account has left, when the session or the week resets, which profile has the most room (`qm --mejor`) or what spent the week's quota (`qm --desglose`). The number is read from disk. A request to the vendor's own endpoint leaves the machine only with `qm --refrescar` or from the panels, with a 60-second floor. It has no account, no cloud and no telemetry, and it never refreshes a token: for an expired credential it says which profile is stale and what command fixes it.
+
+## Install
+
+- macOS and Linux: `brew install legiosai/tap/quartermaster`
+- Anywhere, with npm: `npm install -g @legios/quartermaster`
+- Debian and Ubuntu: the signed apt repo served from this site, then `sudo apt install quartermaster`. The lines that add the repo are in the install section of https://quartermaster.legios.com.ar/. The `.deb` is also attached to each release.
+- Windows: the installer attached to the latest release, https://github.com/legiosai/quartermaster/releases/latest. Per-user, no UAC.
+- Nix: `nix run github:legiosai/quartermaster`
+
+Then run `qm`. The first run in a terminal asks once whether to put the item in the bar and start it at every login.
+
+## What it runs on
+
+macOS, Linux and Windows. It needs Node >= 22.6 and has zero runtime dependencies. `qm` speaks English or Spanish, picked from the locale.
+
+## Main pages
+
+- [quartermaster](https://quartermaster.legios.com.ar/): what it is, where you see it and how to install it
+- [quartermaster, en castellano](https://quartermaster.legios.com.ar/es/): the same page in Spanish
+- [Documentation](https://quartermaster.legios.com.ar/documentacion.html): every qm flag, how to read the output, the --json contract, the five surfaces and where each number comes from
+- [Documentación](https://quartermaster.legios.com.ar/es/documentacion.html): the documentation in Spanish
+- [Changelog](https://quartermaster.legios.com.ar/cambios.html): what changed in every released version
+- [The qm --json contract](https://quartermaster.legios.com.ar/esquema-json.md): every field, for whoever writes a consumer
+- [Source code](https://github.com/legiosai/quartermaster)

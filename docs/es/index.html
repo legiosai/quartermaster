@@ -21,11 +21,42 @@
 <meta property="og:title" content="quartermaster">
 <meta property="og:description" content="Cuánta cuota te queda, en todas tus cuentas de agentes. Directo del disco, sin llamadas a la red.">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="quartermaster">
+<meta property="og:locale" content="es_AR">
 <meta property="og:image" content="https://quartermaster.legios.com.ar/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="El item de la barra y el panel de quartermaster, con la cuota que queda en tres cuentas —main, teams y codex— para la sesión, la semana y Fable.">
 <meta property="og:url" content="https://quartermaster.legios.com.ar/es/">
 <meta name="twitter:card" content="summary_large_image">
+<!--
+  Lo mismo que dice la página, para quien no la mira: buscadores y asistentes.
+  `description` es la meta description de arriba, y los autores son los del
+  pie. No lleva softwareVersion a propósito: sería un lugar más donde vive la
+  versión, fuera de los que mueve scripts/bumpear.mjs.
+-->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "quartermaster",
+  "description": "Cuánta cuota te queda en todos los perfiles de Claude Code de la máquina, más Codex y opencode. Sin llamadas a la red: el número sale del cache que Claude Code deja en disco.",
+  "url": "https://quartermaster.legios.com.ar/es/",
+  "inLanguage": "es",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "macOS, Linux, Windows",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "license": "https://github.com/legiosai/quartermaster/blob/main/LICENSE",
+  "sameAs": "https://github.com/legiosai/quartermaster",
+  "image": "https://quartermaster.legios.com.ar/img/og.png",
+  "author": [
+    { "@type": "Person", "@id": "https://valentorassa.com/#person", "name": "Valentín Torassa Colombero", "url": "https://valentorassa.com/" },
+    { "@type": "Person", "name": "Sol Soletti" }
+  ],
+  "publisher": { "@type": "Organization", "@id": "https://legios.com.ar/#organization", "name": "Legios", "url": "https://legios.com.ar/", "sameAs": ["https://github.com/legiosai"] }
+}
+</script>
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Geist y Geist Mono, los mismos archivos que usa el tablero
