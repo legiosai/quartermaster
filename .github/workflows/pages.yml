@@ -31,6 +31,18 @@
 # Mientras Pages siga publicando desde una rama (build_type `legacy`), esto
 # arma el sitio y NO lo despliega: lo avisa y sale verde. Es lo que deja
 # mergear esto antes de cambiar la fuente de Pages sin romper nada.
+#
+# SI PAGES DA POR BUENO UN DESPLIEGUE ROTO. Pasó el 13/12/2026: el despliegue
+# estuvo cuatro minutos en cola, salió verde y una de cada tres respuestas
+# llegaba vacía (200 con 0 bytes), en cualquier archivo: páginas, imágenes y
+# el repo de apt. El artifact estaba bien. Repetirlo sobre el mismo commit con
+# `gh workflow run pages.yml` no cambió nada: Pages siguió sirviendo el mismo
+# despliegue. Este comentario entró para forzar uno nuevo con otro commit.
+# Para verlo sin la caché de Cloudflare, pedir los archivos directo a Pages:
+#   curl -s -o /dev/null -w '%{size_download}\n' \
+#     -H 'Host: quartermaster.legios.com.ar' http://185.199.108.153/robots.txt
+# Pages guarda cada respuesta diez minutos: conviene mirar varios archivos y
+# no el mismo varias veces.
 name: pages
 on:
   push:
