@@ -1,0 +1,60 @@
+<!doctype html>
+<!--
+  La imagen para compartir, 1200×630: la primera pantalla de la landing. A la
+  izquierda, la marca, el título y la bajada; a la derecha, el item de la barra
+  y el panel. Son las mismas capturas que muestra la página (docs/img/item.png
+  y docs/img/panel.png) a la mitad de su tamaño, que es como salen nítidas.
+
+  No es una página del sitio. scripts/og.mjs la abre en Chrome sin ventana con
+  las palabras de cada landing (?lang=, ?title=, ?lead=) y guarda
+  docs/img/og.png y docs/img/og-es.png. Los colores, la tipografía y las
+  medidas de la tira y del panel son los de docs/index.html.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>quartermaster</title>
+<style>
+@font-face{font-family:"Geist";src:url("../docs/fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+html,body{width:1200px;height:630px;overflow:hidden}
+body{background:#080809;color:#f5f5f5;font-family:"Geist",sans-serif;-webkit-font-smoothing:antialiased}
+.marca{position:absolute;left:72px;top:60px;display:flex;align-items:center;gap:15px;
+  font-size:32px;font-weight:600;letter-spacing:-.03em}
+.marca svg{width:44px;height:44px;flex:none}
+/* Las dos columnas, centradas sobre la misma línea. La de la derecha mide lo
+   que mide el panel; el título se queda con el resto. */
+main{position:absolute;inset:0 72px;display:grid;grid-template-columns:minmax(0,1fr) 540px;gap:52px;align-items:center}
+h1{font-size:56px;font-weight:500;line-height:1.02;letter-spacing:-.055em;max-width:13ch;text-wrap:balance}
+p{color:#b4b4ba;font-size:22px;line-height:1.45;margin-top:22px;max-width:20em;text-wrap:balance}
+.retrato{display:grid;gap:14px}
+.tira{height:64px;padding:0 16px;display:flex;align-items:center;justify-content:flex-end;
+  background:#121212;border:1px solid #2a2a2d;border-radius:6px}
+img{display:block}
+.tira img{width:260px;height:44px}
+.panel{width:540px;height:302px;border-radius:10px}
+</style>
+</head>
+<body>
+<div class="marca">
+  <svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"><circle cx="32" cy="32" r="20" stroke-opacity=".2"/><path d="M32 12A20 20 0 1 1 14.8 42"/><path d="M41 41 51.5 51.5"/></svg>
+  <span>quartermaster</span>
+</div>
+<main>
+  <div>
+    <h1 id="title"></h1>
+    <p id="lead"></p>
+  </div>
+  <div class="retrato">
+    <div class="tira"><img src="../docs/img/item.png" alt=""></div>
+    <img class="panel" src="../docs/img/panel.png" alt="">
+  </div>
+</main>
+<script>
+const consulta = new URLSearchParams(location.search);
+document.documentElement.lang = consulta.get("lang") || "en";
+document.getElementById("title").textContent = consulta.get("title") || "";
+document.getElementById("lead").textContent = consulta.get("lead") || "";
+</script>
+</body>
+</html>

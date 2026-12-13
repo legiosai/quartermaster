@@ -140,6 +140,10 @@ extension-zip:  ## el zip de la extensión con la forma que pide extensions.gnom
 cambios:  ## regenera docs/cambios.html desde CHANGELOG.md
 	@node scripts/hacer-cambios.mjs
 
+.PHONY: og
+og:  ## redibuja las imágenes para compartir (docs/img/og.png y og-es.png) con Chrome
+	@node scripts/og.mjs
+
 .PHONY: descargas
 descargas:  ## ¿alguien lo instaló? npm y las releases, menos lo nuestro, a docs/descargas.json
 	@./scripts/publicacion.sh traer docs/descargas.json
