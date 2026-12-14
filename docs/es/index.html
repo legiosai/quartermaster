@@ -57,6 +57,57 @@
   "publisher": { "@type": "Organization", "@id": "https://legios.com.ar/#organization", "name": "Legios", "url": "https://legios.com.ar/", "sameAs": ["https://github.com/legiosai"] }
 }
 </script>
+<!--
+  Las preguntas del final de la página, con el mismo texto que se ve: lo que
+  allá va como código, acá va como texto. Si se cambia una, se cambian las
+  dos: un FAQPage sólo vale para preguntas que están en la página.
+-->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://quartermaster.legios.com.ar/es/#faq",
+  "url": "https://quartermaster.legios.com.ar/es/",
+  "inLanguage": "es",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "¿Cómo veo cuánta cuota de Claude Code me queda en cada cuenta?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Con quartermaster corrés qm y te lista cuánta cuota te queda en cada perfil de Claude Code de la máquina y cuándo reinicia cada una. Encuentra los perfiles por su CLAUDE_CONFIG_DIR, así que la cuenta del trabajo y la personal aparecen las dos, junto con Codex y los proveedores que guarda opencode." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿Hay un indicador para la barra que muestre los límites de Claude Code y de Codex?",
+      "acceptedAnswer": { "@type": "Answer", "text": "quartermaster pone un medidor y un porcentaje por cada cuenta de Claude Code y de Codex en la barra de menú de macOS, en la barra de arriba de GNOME y en el área de notificación de Windows. Con un click se abre el panel con la sesión, la semana y la hora en que reinicia cada una, y qm --statusline lleva los mismos números a la statusline de Claude Code." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿En qué se diferencia quartermaster de otros monitores de uso de Claude Code?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Los monitores leen una sola credencial, la del directorio por defecto, y quartermaster lee todos los perfiles de la máquina. Además muestra la barra que te va a frenar primero. En el caso que le dio origen, las dos barras de siempre marcaban 8 % y 59 % mientras una tercera, que el servidor ya había marcado con aviso, iba por 75 %." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿quartermaster manda mis tokens o mi consumo a algún lado?",
+      "acceptedAnswer": { "@type": "Answer", "text": "quartermaster no tiene cuenta, nube ni telemetría, y el número lo lee del disco, sin llamadas a la red. Lo único que sale de la máquina es un pedido por proveedor, al mismo servidor con el que esa herramienta ya habla, y solo cuando corrés qm --refrescar o cuando se actualiza el panel de la barra, como mucho una vez cada 60 segundos. Nunca refresca ni escribe un token." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿Cuál de mis cuentas de Claude Code tiene más cuota libre ahora?",
+      "acceptedAnswer": { "@type": "Answer", "text": "qm --mejor te dice qué perfil tiene más margen, y qm --mejor -- claude arranca Claude Code ahí. Ordena los perfiles por la barra que frenaría primero a cada uno. Si a este ritmo un perfil llega al 100 % antes del reinicio, eso le juega en contra." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿En qué sistemas anda quartermaster?",
+      "acceptedAnswer": { "@type": "Answer", "text": "quartermaster anda en macOS, Linux y Windows, y pide Node 22.6 o más nuevo. Se instala con Homebrew (brew install legiosai/tap/quartermaster) o con npm (npm install -g @legios/quartermaster); Debian y Ubuntu tienen un repo de apt firmado y Windows, un instalador." }
+    },
+    {
+      "@type": "Question",
+      "name": "¿quartermaster es gratis?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Sí, quartermaster es gratis y de código abierto, con licencia MIT. Lo hace Legios, un pequeño estudio de software de Rosario, Argentina, que hace herramientas open source, fundado por Sol Soletti y Valentín Torassa Colombero." }
+    }
+  ]
+}
+</script>
 <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* Geist y Geist Mono, los mismos archivos que usa el tablero
@@ -480,6 +531,44 @@ main 46/89%! · teams 36/60%! · codex 50/100%!
       El repo de apt está firmado y vive en esta misma página, así que
       <code>apt upgrade</code> trae cada versión nueva.
     </p>
+  </div>
+</section>
+
+<section id="preguntas">
+  <div class="env">
+    <div class="titulo">
+      <h2>Lo que suelen preguntar</h2>
+    </div>
+    <div class="rejilla c3">
+      <div class="tarjeta">
+        <h3>¿Cómo veo cuánta cuota de Claude Code me queda en cada cuenta?</h3>
+        <p>Con quartermaster corrés <code>qm</code> y te lista cuánta cuota te queda en cada perfil de Claude Code de la máquina y cuándo reinicia cada una. Encuentra los perfiles por su <code>CLAUDE_CONFIG_DIR</code>, así que la cuenta del trabajo y la personal aparecen las dos, junto con Codex y los proveedores que guarda opencode.</p>
+      </div>
+      <div class="tarjeta">
+        <h3>¿Hay un indicador para la barra que muestre los límites de Claude Code y de Codex?</h3>
+        <p>quartermaster pone un medidor y un porcentaje por cada cuenta de Claude Code y de Codex en la barra de menú de macOS, en la barra de arriba de GNOME y en el área de notificación de Windows. Con un click se abre el panel con la sesión, la semana y la hora en que reinicia cada una, y <code>qm --statusline</code> lleva los mismos números a la statusline de Claude Code.</p>
+      </div>
+      <div class="tarjeta">
+        <h3>¿En qué se diferencia quartermaster de otros monitores de uso de Claude Code?</h3>
+        <p>Los monitores leen una sola credencial, la del directorio por defecto, y quartermaster lee todos los perfiles de la máquina. Además muestra la barra que te va a frenar primero. En el caso que le dio origen, las dos barras de siempre marcaban 8 % y 59 % mientras una tercera, que el servidor ya había marcado con aviso, iba por 75 %.</p>
+      </div>
+      <div class="tarjeta">
+        <h3>¿quartermaster manda mis tokens o mi consumo a algún lado?</h3>
+        <p>quartermaster no tiene cuenta, nube ni telemetría, y el número lo lee del disco, sin llamadas a la red. Lo único que sale de la máquina es un pedido por proveedor, al mismo servidor con el que esa herramienta ya habla, y solo cuando corrés <code>qm --refrescar</code> o cuando se actualiza el panel de la barra, como mucho una vez cada 60 segundos. Nunca refresca ni escribe un token.</p>
+      </div>
+      <div class="tarjeta">
+        <h3>¿Cuál de mis cuentas de Claude Code tiene más cuota libre ahora?</h3>
+        <p><code>qm --mejor</code> te dice qué perfil tiene más margen, y <code>qm --mejor -- claude</code> arranca Claude Code ahí. Ordena los perfiles por la barra que frenaría primero a cada uno. Si a este ritmo un perfil llega al 100 % antes del reinicio, eso le juega en contra.</p>
+      </div>
+      <div class="tarjeta">
+        <h3>¿En qué sistemas anda quartermaster?</h3>
+        <p>quartermaster anda en macOS, Linux y Windows, y pide Node 22.6 o más nuevo. Se instala con Homebrew (<code>brew install legiosai/tap/quartermaster</code>) o con npm (<code>npm install -g @legios/quartermaster</code>); Debian y Ubuntu tienen un repo de apt firmado y Windows, un instalador.</p>
+      </div>
+      <div class="tarjeta">
+        <h3>¿quartermaster es gratis?</h3>
+        <p>Sí, quartermaster es gratis y de código abierto, con licencia MIT. Lo hace Legios, un pequeño estudio de software de Rosario, Argentina, que hace herramientas open source, fundado por Sol Soletti y Valentín Torassa Colombero.</p>
+      </div>
+    </div>
   </div>
 </section>
 
