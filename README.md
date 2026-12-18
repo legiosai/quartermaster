@@ -56,6 +56,10 @@ brew install legiosai/tap/quartermaster        # macOS and Linux
 npm install -g @legios/quartermaster           # anywhere
 ```
 
+On a Mac with limited menu bar space, choose **Compact meters** in the
+Quartermaster menu. The meters and numbers stay in the same order. Hover for
+provider names or open the menu for account details. The setting survives restarts.
+
 **The bar item, on all three:** the first time you run `qm` in a terminal, it
 asks once whether to put it in the bar and start it at every login — the menu
 bar on macOS, the top bar on GNOME, the notification area on Windows. The
