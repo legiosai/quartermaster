@@ -1434,6 +1434,7 @@ final class VistaCuenta: NSView {
 // ── la barra ─────────────────────────────────────────────────────────────
 final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var menuProfiles: [PerfilVista]?
+    private var compact: Bool { UserDefaults.standard.bool(forKey: "compactMeters") }
     private let captureOnly = CommandLine.arguments.contains("--captura")
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     var vigias: [DispatchSourceFileSystemObject] = []
@@ -1816,11 +1817,7 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard let pr = p.proyeccion, pr.chocas else { return nil }
                 return pr.techo.timeIntervalSinceNow / 60
             }.min()
-            let displayed = piezas.filter { piece in perfiles.contains { $0.inOverview && $0.nombre == piece.perfil && $0.producto == piece.producto } }
-            let image = medidores(displayed)
-            item.button?.image = image
-            item.button?.toolTip = image.accessibilityDescription
-            if !captureOnly { DispatchQueue.main.async { self.revisarSiSeVe() } }
+            updateMeters(perfiles)
         }
 
         if let i = CommandLine.arguments.firstIndex(of: "--captura"),
@@ -1843,10 +1840,25 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !captureOnly { programar() }
     }
 
+    private func updateMeters(_ perfiles: [PerfilVista]) {
+        let displayed = ultimas.filter { piece in perfiles.contains { $0.inOverview && $0.nombre == piece.perfil && $0.producto == piece.producto } }
+        let image = medidores(displayed)
+        item.button?.image = image
+        item.button?.toolTip = image.accessibilityDescription
+        if !captureOnly { DispatchQueue.main.async { self.revisarSiSeVe() } }
+    }
+
+    @objc func toggleCompact() {
+        UserDefaults.standard.set(!compact, forKey: "compactMeters")
+        if let profiles = menuProfiles { updateMeters(profiles) }
+    }
+
     func addActions(_ menu: NSMenu) {
         menu.addItem(.separator())
         agregar(menu, "Open dashboard", accion: #selector(abrirTablero))
         agregar(menu, "Refresh now", accion: #selector(refrescar))
+        let toggle = agregar(menu, "Compact meters", accion: #selector(toggleCompact))
+        toggle.state = compact ? .on : .off
         agregar(menu, "Quit Quartermaster", accion: #selector(salir))
     }
 
@@ -1945,14 +1957,15 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return it
     }
 
-    /// Each visible account has its own provider mark, its meter and the percentage left.
+    /// Compact mode hides only the provider marks and their gaps.
     ///
     /// The number is the one GNOME writes beside its meter: what is left of the
     /// window in the bar. It is black like the rest of the drawing, because the
     /// image is a template: the menu bar paints it white or black by itself, and
     /// that is the only ink this item has. An account with no current reading
-    /// keeps its mark and an empty track, with no number.
+    /// keeps an empty track, with no number.
     func medidores(_ pieces: [Trozo]) -> NSImage {
+        let showMarks = !compact
         let side: CGFloat = pieces.count > 5 ? 12 : 14
         // Las mismas medidas que en dibujar_item de GNOME.
         let gap: CGFloat = 3, meter: CGFloat = 3, numberGap: CGFloat = 4, between: CGFloat = 7
@@ -1964,12 +1977,13 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 .font: font, .foregroundColor: NSColor.black.withAlphaComponent(t.viejo ? 0.55 : 1),
             ])
         }
+        let prefix = showMarks ? side + gap : 0
         let widths: [CGFloat] = numbers.map { n -> CGFloat in
-            guard let n else { return side + gap + meter }
-            return side + gap + meter + numberGap + ceil(n.size().width)
+            guard let n else { return prefix + meter }
+            return prefix + meter + numberGap + ceil(n.size().width)
         }
         let width = pieces.isEmpty ? 12 : widths.reduce(0, +) + CGFloat(pieces.count - 1) * between
-        let marks = pieces.map { ProviderAtlas.shared?.image($0.marca, size: side) }
+        let marks = pieces.map { showMarks ? ProviderAtlas.shared?.image($0.marca, size: side) : nil }
         let image = NSImage(size: NSSize(width: width, height: 20), flipped: false) { rect in
             if pieces.isEmpty {
                 NSColor.black.setFill()
@@ -1981,13 +1995,13 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let bounds = NSRect(x: x, y: (rect.height - side) / 2, width: side, height: side)
                 if let mark = marks[i] {
                     mark.draw(in: bounds)
-                } else {
+                } else if showMarks {
                     let label = NSAttributedString(string: String(t.marca.prefix(2)).uppercased(), attributes: [
                         .font: NSFont.monospacedSystemFont(ofSize: 9, weight: .medium), .foregroundColor: NSColor.black,
                     ])
                     label.draw(at: NSPoint(x: bounds.midX - label.size().width / 2, y: bounds.midY - label.size().height / 2))
                 }
-                var track = NSRect(x: bounds.maxX + gap, y: rect.midY - height / 2, width: meter, height: height)
+                var track = NSRect(x: x + prefix, y: rect.midY - height / 2, width: meter, height: height)
                 NSColor.black.withAlphaComponent(0.25).setFill()
                 NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
                 guard let used = t.availableUsed, let number = numbers[i] else { continue }
@@ -2003,8 +2017,9 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         image.isTemplate = true
         image.accessibilityDescription = pieces.isEmpty ? "Quartermaster, no current readings" : pieces.map { t in
-            guard let used = t.availableUsed else { return "\(t.nombre), no current reading" }
-            return "\(t.nombre), \(t.enBarra.map(etiquetaDe) ?? "Quota") \(100 - used)% remaining" + (t.viejo ? ", stale reading" : "")
+            let account = t.marca.lowercased() == t.nombre.lowercased() ? t.nombre : "\(t.marca) · \(t.nombre)"
+            guard let used = t.availableUsed else { return "\(account), no current reading" }
+            return "\(account), \(t.enBarra.map(etiquetaDe) ?? "Quota") \(100 - used)% remaining" + (t.viejo ? ", stale reading" : "")
         }.joined(separator: ", ")
         return image
     }

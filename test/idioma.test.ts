@@ -89,6 +89,13 @@ function casa(locale: Record<string, string>): { env: NodeJS.ProcessEnv; dir: st
   mkdirSync(join(dir, '.claude'));
   writeFileSync(join(dir, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'quien@ejemplo.com' } }));
   const env = { ...process.env };
+  if (process.platform === 'darwin') {
+    // HOME no aísla el llavero. Simulamos una entrada vacía, sin accessToken.
+    const bin = join(dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'security'), '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
+    env.PATH = `${bin}:${env.PATH ?? '/usr/bin:/bin'}`;
+  }
   for (const k of ['CLAUDE_CONFIG_DIR', 'QM_CODEX', 'QM_IDIOMA', 'LC_ALL', 'LC_MESSAGES', 'LANG', 'LANGUAGE']) delete env[k];
   return {
     dir,

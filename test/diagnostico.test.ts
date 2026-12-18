@@ -74,7 +74,10 @@ test('el diagnóstico completo contesta y trae sus bloques', () => {
   const { salida, codigo } = correrDiagnostico({ ...process.env });
   assert.strictEqual(codigo, 0, `salió ${codigo}: ${salida.slice(0, 400)}`);
   assert.match(salida, /quartermaster .* · diagnóstico/);
-  for (const bloque of ['la máquina', 'la extensión de GNOME', 'el indicador', 'la red', 'el cache']) {
+  const escritorio = process.platform === 'darwin' ? ['la barra de menú']
+    : process.platform === 'win32' ? ['la bandeja']
+    : process.platform === 'linux' ? ['la extensión de GNOME', 'el indicador'] : [];
+  for (const bloque of ['la máquina', ...escritorio, 'los números', 'la red', 'el cache']) {
     assert.ok(salida.includes(bloque), `falta el bloque «${bloque}»`);
   }
 });
