@@ -1,27 +1,27 @@
 {
-  "generado": "2026-12-17T17:37:44.817Z",
+  "generado": "2026-12-18T17:21:37.933Z",
   "resumen": {
     "humanasHastaHoy": {
-      "npm": 1538,
-      "github": 241
+      "npm": 1581,
+      "github": 248
     },
     "estaSemana": {
-      "desde": "2026-12-10",
-      "npm": 329,
-      "github": 16
+      "desde": "2026-12-11",
+      "npm": 372,
+      "github": 23
     },
     "sinContador": {
-      "brew": 10,
-      "scoop": 43
+      "brew": 9,
+      "scoop": 46
     },
-    "llegaron": 13,
+    "llegaron": 17,
     "estrellas": 11,
-    "cobertura": "faltan 4 de 93 días",
+    "cobertura": "faltan 4 de 94 días",
     "nota": "npm publica sus números con uno o dos días de atraso; los últimos dos días siempre están incompletos."
   },
   "npm": {
-    "total": 6600,
-    "enDiasSinPublicar": 1538,
+    "total": 6643,
+    "enDiasSinPublicar": 1581,
     "porPublicacion": 175,
     "dias": [
       {
@@ -608,6 +608,12 @@
       },
       {
         "dia": "2026-12-17",
+        "descargas": 43,
+        "publicaciones": 0,
+        "humanas": 43
+      },
+      {
+        "dia": "2026-12-18",
         "descargas": 0,
         "publicaciones": 0,
         "humanas": 0
@@ -615,7 +621,7 @@
     ]
   },
   "github": {
-    "humanas": 241,
+    "humanas": 248,
     "porVersion": [
       {
         "version": "v0.1.31",
@@ -712,38 +718,38 @@
       {
         "version": "v0.1.27",
         "publicada": "2026-11-17",
-        "humanas": 24,
+        "humanas": 28,
         "adjuntos": {
           "exe": {
-            "bajadas": 8,
-            "netas": 4
+            "bajadas": 9,
+            "netas": 5
           },
           "zip": {
-            "bajadas": 8,
-            "netas": 6
+            "bajadas": 9,
+            "netas": 7
           },
           "extension": {
-            "bajadas": 7,
-            "netas": 7
+            "bajadas": 8,
+            "netas": 8
           },
           "deb": {
-            "bajadas": 7,
-            "netas": 7
+            "bajadas": 8,
+            "netas": 8
           }
         }
       },
       {
         "version": "v0.1.26",
         "publicada": "2026-11-17",
-        "humanas": 24,
+        "humanas": 26,
         "adjuntos": {
           "exe": {
-            "bajadas": 8,
-            "netas": 4
+            "bajadas": 9,
+            "netas": 5
           },
           "zip": {
-            "bajadas": 8,
-            "netas": 6
+            "bajadas": 9,
+            "netas": 7
           },
           "extension": {
             "bajadas": 7,
@@ -988,15 +994,15 @@
       {
         "version": "v0.1.15",
         "publicada": "2026-09-16",
-        "humanas": 36,
+        "humanas": 37,
         "adjuntos": {
           "exe": {
             "bajadas": 10,
             "netas": 6
           },
           "zip": {
-            "bajadas": 30,
-            "netas": 28
+            "bajadas": 31,
+            "netas": 29
           },
           "extension": {
             "bajadas": 1,
@@ -1265,14 +1271,9 @@
   "interes": {
     "nota": "Nada de esto es una instalación. Es quién llegó, de dónde, y el único rastro que dejan brew y scoop.",
     "vistas": {
-      "total": 66,
-      "unicos": 13,
+      "total": 81,
+      "unicos": 17,
       "dias": [
-        {
-          "dia": "2026-12-03",
-          "vistas": 2,
-          "unicos": 1
-        },
         {
           "dia": "2026-12-04",
           "vistas": 1,
@@ -1337,27 +1338,37 @@
           "dia": "2026-12-16",
           "vistas": 4,
           "unicos": 4
+        },
+        {
+          "dia": "2026-12-17",
+          "vistas": 17,
+          "unicos": 6
         }
       ]
     },
     "referentes": [
       {
         "sitio": "github.com",
-        "vistas": 16,
+        "vistas": 22,
+        "unicos": 4
+      },
+      {
+        "sitio": "t.co",
+        "vistas": 3,
         "unicos": 3
       },
       {
         "sitio": "DuckDuckGo",
+        "vistas": 2,
+        "unicos": 1
+      },
+      {
+        "sitio": "facebook.com",
         "vistas": 1,
         "unicos": 1
       },
       {
         "sitio": "search.brave.com",
-        "vistas": 1,
-        "unicos": 1
-      },
-      {
-        "sitio": "t.co",
         "vistas": 1,
         "unicos": 1
       }
@@ -1402,18 +1413,11 @@
     "canalesSinContador": {
       "brew": {
         "repo": "legiosai/homebrew-tap",
-        "total": 13,
-        "unicos": 12,
-        "enDiasSinRelease": 10,
+        "total": 11,
+        "unicos": 11,
+        "enDiasSinRelease": 9,
         "diasSinRelease": 13,
         "dias": [
-          {
-            "dia": "2026-12-03",
-            "clones": 2,
-            "unicos": 1,
-            "huboRelease": false,
-            "quietos": 1
-          },
           {
             "dia": "2026-12-04",
             "clones": 0,
@@ -1504,23 +1508,23 @@
             "unicos": 3,
             "huboRelease": false,
             "quietos": 3
+          },
+          {
+            "dia": "2026-12-17",
+            "clones": 0,
+            "unicos": 0,
+            "huboRelease": false,
+            "quietos": 0
           }
         ]
       },
       "scoop": {
         "repo": "legiosai/scoop-bucket",
-        "total": 54,
-        "unicos": 52,
-        "enDiasSinRelease": 43,
+        "total": 57,
+        "unicos": 55,
+        "enDiasSinRelease": 46,
         "diasSinRelease": 13,
         "dias": [
-          {
-            "dia": "2026-12-03",
-            "clones": 3,
-            "unicos": 3,
-            "huboRelease": false,
-            "quietos": 3
-          },
           {
             "dia": "2026-12-04",
             "clones": 3,
@@ -1611,6 +1615,13 @@
             "unicos": 4,
             "huboRelease": false,
             "quietos": 4
+          },
+          {
+            "dia": "2026-12-17",
+            "clones": 6,
+            "unicos": 6,
+            "huboRelease": false,
+            "quietos": 6
           }
         ]
       }
@@ -1622,8 +1633,8 @@
   },
   "huecos": {
     "desde": "2026-09-16",
-    "esperados": 93,
-    "anotados": 89,
+    "esperados": 94,
+    "anotados": 90,
     "faltan": [
       "2026-10-05",
       "2026-11-30",
@@ -2076,6 +2087,11 @@
       "fecha": "2026-12-17",
       "npm": 1538,
       "github": 241
+    },
+    {
+      "fecha": "2026-12-18",
+      "npm": 1581,
+      "github": 248
     }
   ]
 }
