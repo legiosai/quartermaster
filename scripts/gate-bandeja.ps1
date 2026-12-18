@@ -151,6 +151,11 @@ $alDia = Join-Path $salida 'panel-al-dia.json'
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $alDia)) {
   Fallar 'no pude correr el fixture a ahora para mirar la tira de la bandeja'
 } else {
+  # Al reiniciarse la sesión, la primera cuenta tiene que mostrar el medidor
+  # lleno junto al 100. Las otras dos lecturas siguen teniendo dos cifras.
+  $datosTira = Get-Content -Raw -Encoding UTF8 $alDia | ConvertFrom-Json
+  $datosTira.perfiles[0].cuota.sesion.porcentaje = 0
+  $datosTira | ConvertTo-Json -Depth 30 | Set-Content -Encoding UTF8 -Path $alDia
   $bmp = Capturar $alDia '' 'Oscuro' (Join-Path $salida 'tira.png')
   if ($bmp) { $bmp.Dispose() }
   $pngTira = Join-Path $salida 'tira-bandeja.png'
@@ -167,6 +172,20 @@ if ($LASTEXITCODE -ne 0 -or -not (Test-Path $alDia)) {
       }
     }
     if ($distintos -lt 400) { Fallar "la tira de la bandeja está casi vacía: $distintos píxeles con algo" }
+
+    # CapturarTira deja 8 px de margen y 24 por ícono en la fila de 16 px.
+    # Después del general buscamos la barra verde a la izquierda y la tinta
+    # blanca de las cifras a la derecha, incluso a la escala más chica.
+    $primera = 8 + 24
+    $barra = $bmp.GetPixel($primera + 1, 16)
+    if ($barra.G -le $barra.R + 40) { Fallar 'al 100 % falta el medidor junto al número' }
+    $cifras = 0
+    for ($y = 8; $y -lt 24; $y++) {
+      for ($x = $primera + 3; $x -lt $primera + 16; $x++) {
+        if ($bmp.GetPixel($x, $y).R -gt 120) { $cifras++ }
+      }
+    }
+    if ($cifras -lt 10) { Fallar 'al 100 % falta el número junto al medidor' }
     $bmp.Dispose()
 
     $dicho = @(Get-Content (Join-Path $salida 'tira.png.txt') -ErrorAction SilentlyContinue |

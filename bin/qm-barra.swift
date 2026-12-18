@@ -1954,8 +1954,9 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// keeps its mark and an empty track, with no number.
     func medidores(_ pieces: [Trozo]) -> NSImage {
         let side: CGFloat = pieces.count > 5 ? 12 : 14
-        let gap: CGFloat = 2, meter: CGFloat = 3, numberGap: CGFloat = 3, between: CGFloat = 7
-        // Fixed-width digits: a 9 turning into a 10 must not shift the next account.
+        // Las mismas medidas que en dibujar_item de GNOME.
+        let gap: CGFloat = 3, meter: CGFloat = 3, numberGap: CGFloat = 4, between: CGFloat = 7
+        let height: CGFloat = 15, radius = meter / 2
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         let numbers: [NSAttributedString?] = pieces.map { t -> NSAttributedString? in
             guard let used = t.availableUsed else { return nil }
@@ -1986,16 +1987,17 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     ])
                     label.draw(at: NSPoint(x: bounds.midX - label.size().width / 2, y: bounds.midY - label.size().height / 2))
                 }
-                let track = NSRect(x: bounds.maxX + gap, y: 3, width: meter, height: 14)
+                var track = NSRect(x: bounds.maxX + gap, y: rect.midY - height / 2, width: meter, height: height)
                 NSColor.black.withAlphaComponent(0.25).setFill()
-                track.fill()
-                guard let used = t.availableUsed else { continue }
-                let fraction = CGFloat(max(0, min(100, 100 - used))) / 100
-                NSColor.black.withAlphaComponent(t.viejo ? 0.55 : 1).setFill()
-                NSRect(x: track.minX, y: track.minY, width: meter, height: track.height * fraction).fill()
-                if let number = numbers[i] {
-                    number.draw(at: NSPoint(x: track.maxX + numberGap, y: (rect.height - number.size().height) / 2))
+                NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
+                guard let used = t.availableUsed, let number = numbers[i] else { continue }
+                // El último punto de cuota todavía se ve. Sólo el cero deja la pista vacía.
+                if used < 100 {
+                    track.size.height = max(meter, height * CGFloat(100 - used) / 100)
+                    NSColor.black.withAlphaComponent(t.viejo ? 0.55 : 1).setFill()
+                    NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius).fill()
                 }
+                number.draw(at: NSPoint(x: track.maxX + numberGap, y: (rect.height - number.size().height) / 2))
             }
             return true
         }

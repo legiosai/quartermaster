@@ -2367,7 +2367,6 @@ function DibujoCuenta($p, $corta, [string]$nivelCorta, [bool]$conNumero) {
     # Dónde va el medidor. Con la marca, a su derecha. Con número, a la
     # izquierda y el número después, que es el orden de las otras dos barras.
     $x = 23.0
-    $hayMedidor = $true
     if ($null -eq $numero) {
       $marca = MarcaDe $p
       if ($marca) { GlifoProducto $g $marca ([bool]$script:BarraOscura) 0 6 20 }
@@ -2378,32 +2377,27 @@ function DibujoCuenta($p, $corta, [string]$nivelCorta, [bool]$conNumero) {
           $g.DrawString($etiqueta, [System.Drawing.SystemFonts]::DefaultFont, $ink, [float]0, [float]8)
         }
       }
-    } elseif ($numero.Length -ge 3) {
-      # «100» necesita el ancho entero del ícono, y con la ventana llena el
-      # medidor no agrega nada que el número no diga.
-      $hayMedidor = $false
-      NumeroDeIcono $g $medidas $numero 0.5 $y0 31.0 $altoBarra $ink
     } else {
-      # La caja termina una unidad antes del borde —medio píxel a 16—: el
-      # ajuste a la grilla puede ensanchar un trazo, y un dígito cortado contra
-      # el borde del ícono es peor que uno apenas más chico.
       $x = 0.0
-      NumeroDeIcono $g $medidas $numero 9.0 $y0 22.0 $altoBarra $ink
+      # Para «100» siguen entrando el medidor y las tres cifras. A 16 px
+      # quedan dos para la barra, uno de separación y trece para el número.
+      if ($numero.Length -eq 3) { $ancho = 4.0 }
+      $inicio = $ancho * 1.5
+      # Medio píxel de margen a 16 px por el ajuste a la grilla de la fuente.
+      NumeroDeIcono $g $medidas $numero $inicio $y0 (31.0 - $inicio) $altoBarra $ink
     }
 
-    if ($hayMedidor) {
-      $r = $ancho / 2
-      $brPista = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105, 128, 128, 128))
-      RectRedondeado $g (New-Object System.Drawing.RectangleF($x, $y0, $ancho, $altoBarra)) $r $brPista
-      $brPista.Dispose()
-      if ($null -ne $corta -and $corta -gt 0) {
-        $frac = [math]::Max(0, [math]::Min(100, $corta)) / 100
-        $h = [math]::Max($ancho, $altoBarra * $frac)
-        $br = New-Object System.Drawing.SolidBrush($PALETA[$nivelCorta])
-        # Se llena desde ABAJO, como el medidor vertical de la barra de macOS.
-        RectRedondeado $g (New-Object System.Drawing.RectangleF($x, ($y0 + $altoBarra - $h), $ancho, $h)) $r $br
-        $br.Dispose()
-      }
+    $r = $ancho / 2
+    $brPista = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(105, 128, 128, 128))
+    RectRedondeado $g (New-Object System.Drawing.RectangleF($x, $y0, $ancho, $altoBarra)) $r $brPista
+    $brPista.Dispose()
+    if ($null -ne $corta -and $corta -gt 0) {
+      $frac = [math]::Max(0, [math]::Min(100, $corta)) / 100
+      $h = [math]::Max($ancho, $altoBarra * $frac)
+      $br = New-Object System.Drawing.SolidBrush($PALETA[$nivelCorta])
+      # Se llena desde ABAJO, como el medidor vertical de la barra de macOS.
+      RectRedondeado $g (New-Object System.Drawing.RectangleF($x, ($y0 + $altoBarra - $h), $ancho, $h)) $r $br
+      $br.Dispose()
     }
   } finally { $g.Dispose() }
   return $bmp
