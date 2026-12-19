@@ -42,6 +42,13 @@ from pathlib import Path
 if os.environ.get("DISPLAY") and not os.environ.get("QM_SIN_X11"):
     os.environ.setdefault("GDK_BACKEND", "x11")
 
+# Con AT-SPI 2.56.2 y libdbus 1.16.6 cada cliente directo que se iba dejaba
+# tres pidfd abiertos. Con 1005 acumulados ya no se podía ejecutar qm. El bus
+# compartido conserva la accesibilidad. El puente consulta la variable en
+# cada GetApplicationBusAddress, incluso días después del arranque.
+_ATSPI_HEREDADO = "ATSPI_DISABLE_P2P" in os.environ
+os.environ.setdefault("ATSPI_DISABLE_P2P", "1")
+
 import cairo  # noqa: E402
 import gi  # noqa: E402
 
@@ -3436,7 +3443,10 @@ class Indicador:
     def abrir_tablero(self):
         web = Path(__file__).resolve().with_name("qm-web")
         try:
-            subprocess.Popen([str(web)], start_new_session=True)
+            entorno = os.environ.copy()
+            if not _ATSPI_HEREDADO:
+                entorno.pop("ATSPI_DISABLE_P2P", None)
+            subprocess.Popen([str(web)], start_new_session=True, env=entorno)
         except OSError as exc:
             self.item(f"Could not open dashboard · {exc}")
 

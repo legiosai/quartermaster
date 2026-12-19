@@ -125,16 +125,27 @@ test('Windows: si no se pudo correr PowerShell no se afirma nada sobre la bandej
 
 test('Linux: con arranque automático y sin qm-indicator corriendo, avisa', () => {
   const v = concluir(hechos({
-    superficie: { tipo: 'indicador', corriendo: false, alIniciar: true, extensionInstalada: true },
+    superficie: { tipo: 'indicador', corriendo: false, alIniciar: true, extensionInstalada: true, dibujoMs: null },
   }), AHORA);
   assert.match(v.avisos[0]!, /setsid -f qm-indicator/);
 });
 
 test('Linux: sin nada instalado, que no corra el indicador no es un problema', () => {
   const v = concluir(hechos({
-    superficie: { tipo: 'indicador', corriendo: false, alIniciar: false, extensionInstalada: false },
+    superficie: { tipo: 'indicador', corriendo: false, alIniciar: false, extensionInstalada: false, dibujoMs: null },
   }), AHORA);
   assert.deepEqual(v, { avisos: [], notas: [] });
+});
+
+test('Linux: una statusline fresca no tapa que el indicador lleva horas sin redibujar', () => {
+  const indicador = {
+    tipo: 'indicador' as const, corriendo: true, alIniciar: true, extensionInstalada: true,
+  };
+  const revisar = (dibujoMs: number | null) =>
+    concluir(hechos({ superficie: { ...indicador, dibujoMs } }), AHORA);
+  assert.match(revisar(AHORA - 72 * 3_600_000).avisos[0]!, /qm-indicator.*3\.0d/);
+  assert.deepEqual(revisar(AHORA - 300_000).avisos, []);
+  assert.deepEqual(revisar(null).avisos, []);
 });
 
 test('Linux: la extensión que corre un archivo viejo manda a cerrar sesión, primero que todo', () => {

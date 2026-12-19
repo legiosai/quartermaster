@@ -78,6 +78,10 @@ click cae al menú de GTK, el que no sostiene el agarre y se cierra apenas lo
 tocás. GNOME no carga una extensión recién instalada en Wayland, así que si hizo
 falta instalarla la frase final lo dice y hay que cerrar sesión una vez.
 
+**Varios monitores en GNOME.** Si usás App Icons Taskbar, activá el panel en
+todos los monitores. Cada barra muestra los mismos medidores y abre el menú
+en su propia pantalla. Un solo indicador consulta la cuota para todas.
+
 La pregunta sólo aparece si hay dónde mostrarlo: sesión gráfica, `python3-gi` con
 `AyatanaAppIndicator3`, y un host para el item —una extensión ya puesta, o
 GNOME Shell donde instalar la nuestra—. Sin eso el proceso arrancaría igual y no

@@ -249,6 +249,10 @@ export function indicadorAlIniciar(): boolean {
   return existsSync(join(base, 'autostart', 'quartermaster.desktop'));
 }
 
+export function ultimoDibujoMs(): number | null {
+  return mtime(join(directorioCache(), 'estado.json'));
+}
+
 // ── el cache ─────────────────────────────────────────────────────────────
 
 /**
@@ -260,6 +264,7 @@ export function indicadorAlIniciar(): boolean {
 const QUE_ES: Readonly<Record<string, readonly [string, string]>> = {
   'qm-barra': ['el binario de la barra; su edad es la de la compilación', 'the menu bar binary; its age is when it was built'],
   'extension-viva': ['el latido de la extensión de GNOME', 'the GNOME extension heartbeat'],
+  'estado.json': ['el último dibujo del indicador de GNOME', 'the last GNOME indicator redraw'],
   'endpoint.json': ['la última lectura del endpoint, por perfil', 'the last endpoint reading, per profile'],
   'statusline.json': ['lo último que pasó la statusline, por perfil', 'the last statusline reading, per profile'],
   'codex.json': ['la última lectura de Codex', 'the last Codex reading'],

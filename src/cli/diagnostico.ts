@@ -68,6 +68,7 @@ export type Superficie =
       readonly corriendo: boolean;
       readonly alIniciar: boolean;
       readonly extensionInstalada: boolean;
+      readonly dibujoMs: number | null;
     }
   | {
       readonly tipo: 'barra';
@@ -120,10 +121,20 @@ export interface Veredicto {
 
 const hace = (ms: number): string => entorno.duracionCorta(Math.max(0, Math.round(ms / 1000)));
 
-function sobreLaSuperficie(s: Superficie): Veredicto {
+function sobreLaSuperficie(s: Superficie, ahora: number): Veredicto {
   const avisos: string[] = [];
   const notas: string[] = [];
   if (s.tipo === 'indicador') {
+    // El latido lo escribe el Shell. El indicador puede seguir vivo sin
+    // publicar un solo dibujo. Cuatro sondeos de cinco minutos dan margen
+    // para una lectura lenta o fallida, igual que el vigía de qm-indicator.
+    if (s.corriendo && s.extensionInstalada && s.dibujoMs !== null && ahora - s.dibujoMs > 20 * 60_000) {
+      const edad = hace(ahora - s.dibujoMs);
+      avisos.push(tr(
+        `⚠ qm-indicator lleva ${edad} sin actualizar la barra de GNOME. Reiniciá el indicador.`,
+        `⚠ qm-indicator hasn't updated the GNOME panel in ${edad}. Restart the indicator.`,
+      ));
+    }
     const seEspera = s.alIniciar || s.extensionInstalada;
     if (!s.corriendo && seEspera) {
       avisos.push(tr(
@@ -304,7 +315,7 @@ export function concluir(h: Hechos, ahora = Date.now()): Veredicto {
 
   const superficieViva = h.superficie !== null && h.superficie.corriendo === true;
   if (h.superficie !== null) {
-    const s = sobreLaSuperficie(h.superficie);
+    const s = sobreLaSuperficie(h.superficie, ahora);
     avisos.push(...s.avisos);
     notas.push(...s.notas);
   }
@@ -526,7 +537,10 @@ export async function diagnostico(
     const alIniciar = entorno.indicadorAlIniciar();
     campo(tr('corriendo', 'running'), t(ind));
     campo(tr('al iniciar sesión', 'at login'), siNo(alIniciar));
-    superficie = { tipo: 'indicador', corriendo: 'valor' in ind, alIniciar, extensionInstalada: x.instalada };
+    superficie = {
+      tipo: 'indicador', corriendo: 'valor' in ind, alIniciar, extensionInstalada: x.instalada,
+      dibujoMs: entorno.ultimoDibujoMs(),
+    };
   } else if (plataforma === 'darwin') {
     titulo(tr('la barra de menú', 'the menu bar'));
     const b = entorno.barraMac();

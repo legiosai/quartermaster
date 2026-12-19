@@ -81,6 +81,10 @@ the moment you touch it. GNOME does not load a freshly installed extension on
 Wayland, so when it had to be installed the closing line says so and you have to
 log out once.
 
+**Multiple monitors on GNOME.** If you use App Icons Taskbar, turn on its
+panel on all monitors. Each panel shows the same meters and opens the quota
+menu on its own screen. All screens share one indicator and one set of polls.
+
 <img src="docs/img/panel-minimalista.png" alt="The minimalist GNOME panel: one row per bar with its letter, meter, percentage and time to reset" width="300" align="right">
 
 **Two looks for the GNOME panel.** The full panel is the default, and it
