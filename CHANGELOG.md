@@ -15,7 +15,7 @@ out unless they changed what you see.
 
 ---
 
-## Unreleased
+## v0.1.32 — 2026-12-20
 
 ### Added
 
@@ -25,6 +25,47 @@ out unless they changed what you see.
   with no way to change it; it now draws its labels and dates in the language
   `qm --json` reports in the new `idioma` field. Nothing changes if you set
   nothing: waybar stays in English. `QM_IDIOMA` and `--idioma=` still win.
+- **GNOME shows the quota on every monitor.** With App Icons Taskbar set to
+  show its panel on all monitors, each panel carries the same meters and opens
+  the quota menu on its own screen. All screens share one indicator and one
+  set of polls.
+- **Compact meters on macOS.** On a Mac with little room in the menu bar,
+  choose **Compact meters** in the Quartermaster menu. It hides the provider
+  marks and keeps the meters and numbers in the same order. Hover for the
+  provider names. The setting survives restarts.
+- **One number per account in the macOS menu bar and the Windows tray.** Each
+  account shows the percentage left beside its meter. On Windows the provider
+  mark stays on the general icon, in the tooltip and in the panel.
+
+### Changed
+
+- **The bar keeps showing the session while it is running.** In 0.1.31 the bar
+  switched to the overall weekly quota as soon as the Fable weekly ran out,
+  even with a live 5-hour session. An account with 58 % of its session left
+  read "23". GNOME, macOS, Windows and waybar now show the session first and
+  fall back to the weekly quota only when there is no live session.
+- **Numbers in the bar take the bar's ink.** White on a dark bar, black on a
+  light one, on GNOME, macOS and Windows. The level colors stay in the panel.
+- **The GNOME bar and panel use the proportions of the macOS menu.** Provider
+  marks are 14 px instead of 9, or 12 with more than five accounts, and the
+  number is 12 px, so they stay sharp on a 1366×768 screen. The panel has flush
+  rows with dividers, and the accounts without a reading are folded into one
+  line at the foot. "Resets in -03" now reads "Resets in ART".
+
+### Fixed
+
+- **The GNOME indicator no longer keeps a core busy.** On a machine with 8.5 GB
+  of Claude Code and Codex transcripts, `qm --json` took 17 s of CPU, and the
+  indicator ran it again every time a session rewrote its `.claude.json`, which
+  happens every few seconds. `qm --json` now reads each transcript once and
+  takes about 2 s on the same data, with the same totals. The indicator waits
+  at least 30 s between those rereads.
+- **The GNOME indicator no longer stops updating after days of use.** Each
+  accessibility connection it closed left file descriptors open. Past about a
+  thousand it could no longer run `qm`, and the bar stayed on an old reading.
+  It now uses the shared accessibility bus. `qm --diagnostico` warns when the
+  indicator is running and the panel has gone more than twenty minutes without
+  a redraw.
 
 ---
 

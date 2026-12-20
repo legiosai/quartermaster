@@ -304,10 +304,24 @@ footer a:hover{color:var(--texto)}
 <p>Install with <code>brew install legiosai/tap/quartermaster</code> or <code>npm install -g @legios/quartermaster</code>; the other channels are in the <a href="README.md">README</a>. Every version below is a git tag and a GitHub release.</p>
 <p>Each entry says what a user would notice. Refactors, tests and CI work are left out unless they changed what you see.</p>
 <hr>
-<h2>Unreleased</h2>
+<h2 id="v0.1.32">v0.1.32 — 2026-12-20</h2>
 <h3>Added</h3>
 <ul>
 <li><strong>Choose the language once, for the terminal and waybar.</strong> <code>qm --fijar-idioma=es</code> (or <code>en</code>) saves the language in <code>~/.config/quartermaster/config.json</code>, and <code>auto</code> goes back to the locale. The waybar module used to be English only, with no way to change it; it now draws its labels and dates in the language <code>qm --json</code> reports in the new <code>idioma</code> field. Nothing changes if you set nothing: waybar stays in English. <code>QM_IDIOMA</code> and <code>--idioma=</code> still win.</li>
+<li><strong>GNOME shows the quota on every monitor.</strong> With App Icons Taskbar set to show its panel on all monitors, each panel carries the same meters and opens the quota menu on its own screen. All screens share one indicator and one set of polls.</li>
+<li><strong>Compact meters on macOS.</strong> On a Mac with little room in the menu bar, choose <strong>Compact meters</strong> in the Quartermaster menu. It hides the provider marks and keeps the meters and numbers in the same order. Hover for the provider names. The setting survives restarts.</li>
+<li><strong>One number per account in the macOS menu bar and the Windows tray.</strong> Each account shows the percentage left beside its meter. On Windows the provider mark stays on the general icon, in the tooltip and in the panel.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><strong>The bar keeps showing the session while it is running.</strong> In 0.1.31 the bar switched to the overall weekly quota as soon as the Fable weekly ran out, even with a live 5-hour session. An account with 58 % of its session left read "23". GNOME, macOS, Windows and waybar now show the session first and fall back to the weekly quota only when there is no live session.</li>
+<li><strong>Numbers in the bar take the bar's ink.</strong> White on a dark bar, black on a light one, on GNOME, macOS and Windows. The level colors stay in the panel.</li>
+<li><strong>The GNOME bar and panel use the proportions of the macOS menu.</strong> Provider marks are 14 px instead of 9, or 12 with more than five accounts, and the number is 12 px, so they stay sharp on a 1366×768 screen. The panel has flush rows with dividers, and the accounts without a reading are folded into one line at the foot. "Resets in -03" now reads "Resets in ART".</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><strong>The GNOME indicator no longer keeps a core busy.</strong> On a machine with 8.5 GB of Claude Code and Codex transcripts, <code>qm --json</code> took 17 s of CPU, and the indicator ran it again every time a session rewrote its <code>.claude.json</code>, which happens every few seconds. <code>qm --json</code> now reads each transcript once and takes about 2 s on the same data, with the same totals. The indicator waits at least 30 s between those rereads.</li>
+<li><strong>The GNOME indicator no longer stops updating after days of use.</strong> Each accessibility connection it closed left file descriptors open. Past about a thousand it could no longer run <code>qm</code>, and the bar stayed on an old reading. It now uses the shared accessibility bus. <code>qm --diagnostico</code> warns when the indicator is running and the panel has gone more than twenty minutes without a redraw.</li>
 </ul>
 <hr>
 <h2 id="v0.1.31">v0.1.31 — 2026-12-09</h2>
