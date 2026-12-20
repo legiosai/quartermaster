@@ -211,8 +211,12 @@ propio sitio, y falla si encuentra algo — porque eso mismo lo va a marcar la
 revisión. La primera vez que se corrió sacó dos: señales sin desconectar (la
 causa de rechazo más común) y una lectura sincrónica adentro del compositor.
 
-Publicada como
+La ficha es
 [extension/10949/quartermaster](https://extensions.gnome.org/extension/10949/quartermaster/).
+Todavía no es pública, porque el sitio la muestra recién cuando una versión pasa
+la revisión. La 0.1.32 se subió el 20/12/2026 y espera revisión. Hasta entonces la
+extensión se instala con `qm-indicator --instalar-extension`.
+
 Las versiones nuevas se suben por el mismo formulario, con cuenta propia. Después la
 revisa una persona, y lo que mira es:
 

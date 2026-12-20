@@ -462,7 +462,7 @@ secret configured — and says in the log which ones it skipped and why.
 | **scoop** | `scoop install quartermaster` | the portable zip, no installer | the tag, automatically |
 | **AUR** | not available yet — `makepkg -si` from [`paquetes/aur/`](paquetes/aur/PKGBUILD) | `PKGBUILD`, with a real `nodejs>=22.6` | not yet: off until the AUR account exists |
 | **Nix** | `nix run github:legiosai/quartermaster` | the flake, with its own Node in the closure | nothing to publish |
-| **GNOME Extensions** | from the Extensions app | the Shell extension | **by hand** — no upload API |
+| **GNOME Extensions** | not listed yet — `qm-indicator --instalar-extension` installs the copy that ships with the package | the Shell extension | **by hand** — no upload API, and a person reviews each version |
 | **waybar** | copy `paquetes/waybar/` | a module for Hyprland, Sway, river | copied by hand |
 
 The one exception is extensions.gnome.org, which has no API for uploading. The

@@ -350,7 +350,7 @@ configurado — y deja dicho en el log cuáles se salteó y por qué.
 | **scoop** | `scoop install quartermaster` | el zip portable, sin instalador | el tag, solo |
 | **AUR** | todavía no está — `makepkg -si` desde [`paquetes/aur/`](paquetes/aur/PKGBUILD) | el `PKGBUILD`, con un `nodejs>=22.6` de verdad | todavía no: apagado hasta que exista la cuenta del AUR |
 | **Nix** | `nix run github:legiosai/quartermaster` | el flake, con su Node adentro del cierre | no hay nada que publicar |
-| **GNOME Extensions** | desde la app de Extensiones | la extensión del Shell | **a mano** — no tiene API de subida |
+| **GNOME Extensions** | todavía no está en el sitio — `qm-indicator --instalar-extension` instala la copia que viene en el paquete | la extensión del Shell | **a mano** — no tiene API de subida, y cada versión la revisa una persona |
 | **waybar** | copiar `paquetes/waybar/` | un módulo para Hyprland, Sway y river | se copia a mano |
 
 La única excepción es extensions.gnome.org, que no tiene API para subir. La
