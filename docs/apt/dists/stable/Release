@@ -1,20 +1,20 @@
 Architectures: all
 Codename: stable
 Components: main
-Date: Wed, 09 Dec 2026 21:21:15 +0000
+Date: Sun, 20 Dec 2026 14:30:33 +0000
 Description: quartermaster · Legios
 Label: quartermaster
 Origin: Legios
 Suite: stable
 MD5Sum:
- 2307478e5e780fbd5a560fee5a7657eb             1075 main/binary-all/Packages
- db266e87b7326bb312dc3b8bf5788502              733 main/binary-all/Packages.gz
+ cb9bd2e739248cc4e504488efc273107             1075 main/binary-all/Packages
+ 3c410a4e7ead2a1e08dc3834cc4d0183              738 main/binary-all/Packages.gz
 SHA1:
- 1a70ad5ec286859389d13ca2ab7ae4062dba5a51             1075 main/binary-all/Packages
- c0e047d02ebeff83bf8f9c19eda1c9f9b81e3e63              733 main/binary-all/Packages.gz
+ 043ce8cf1474f61903198d1cc36ede5cd3c02041             1075 main/binary-all/Packages
+ 9573bf99c1e0c9665936ed2d076a0ffc8aecb1b6              738 main/binary-all/Packages.gz
 SHA256:
- 09175cc5ba6d460c2449c8b59304fbe3d03406d37473cd071bf3b35166e758a0             1075 main/binary-all/Packages
- 3f455a92af9e8ebe505827b00b613292f2b8126d6fd7ef5f5867267e68b5637d              733 main/binary-all/Packages.gz
+ fa42607e870b9f2c95e6fe33f97b0ef2229da8b466677bb8e45c1a86cd589c8e             1075 main/binary-all/Packages
+ 92658b460ae2715fefbdb412d599cb0eeeed5ae7d58d934cdd4a8e31b9c1382f              738 main/binary-all/Packages.gz
 SHA512:
- c84015795acc06f34877fad9a01ff3dc15777704f12cce7c66cec7bea9ce7d177c478aa54c9682dbb74250b24c1a6219ef7e2a221130f3c261362639f8dea5f0             1075 main/binary-all/Packages
- d06709e1445e67554269f3f94d19c8989f082cf7cacaa254ed502b3645faedf80050b74849a956b5c8941bc8fa4a31fe722a61ceaebd0219b0b5870bcedaf3b6              733 main/binary-all/Packages.gz
+ 4faa110a364826cdd22169005c9a20268af321666fc648b6d7a0fa783349cd77eb457d3a55f6c646387848fe5966ba0de2cbd918375a6d0db5e8681e22b9f307             1075 main/binary-all/Packages
+ 651d1f3e4e148347007f264a7e2b8ef4a50d683cc6cfd51fcc48c7aa70b8e972ef8e10915c1a912027669d188eff9cbdd0fe87b36f80bd553e7326e6ea972e60              738 main/binary-all/Packages.gz

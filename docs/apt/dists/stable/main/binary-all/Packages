@@ -1,14 +1,14 @@
 Package: quartermaster
-Version: 0.1.31
+Version: 0.1.32
 Architecture: all
 Maintainer: Legios <valentintorassacolombero@gmail.com>
 Depends: nodejs
 Suggests: python3-gi, python3-cairo, gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1
-Filename: pool/main/q/quartermaster/quartermaster_0.1.31_all.deb
-Size: 740792
-MD5sum: 713eda98ea421c3a17b2baf86af31827
-SHA1: bd44c9435ff08dd129650fbc81accba07d0db7c2
-SHA256: 20a849134384ee2cdce1d1f573fdad3259da6a186a083d723b9c98e0233bce95
+Filename: pool/main/q/quartermaster/quartermaster_0.1.32_all.deb
+Size: 750734
+MD5sum: 4fe1c07e7440390b07cf158d34dd8d09
+SHA1: bbfd22770f586c3e2a78b75d05d6176598ea34ef
+SHA256: 6a128e9065b40d9bc7554c4fd5815c48da884c5ff32cfed79b8e8fd670cbd4cb
 Section: devel
 Priority: optional
 Homepage: https://github.com/legiosai/quartermaster
