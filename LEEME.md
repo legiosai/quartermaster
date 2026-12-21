@@ -42,12 +42,12 @@ Claude Code soporta varios perfiles vía `CLAUDE_CONFIG_DIR`, y cada perfil tien
 su cuenta y su credencial. Un asiento de trabajo y una suscripción personal en
 la misma laptop es lo normal.
 
-Los monitores que existen leen **una** credencial: la del directorio por
-defecto. En la máquina donde se escribió esto, eso significa leer `~/.claude`,
-que está vacío, mientras las dos cuentas reales viven en `~/.claude-personal` y
-`~/.claude-teams`. Lo que se observó fue un monitor polleando cada 120 segundos
-durante horas, escribiendo `credential expired — gating poll` en su log, y
-mostrando nada.
+Hay monitores que siguen varias cuentas. El que lee **una** sola credencial, la
+del directorio por defecto, se pierde las demás. En la máquina donde se escribió
+esto, eso era leer `~/.claude`, que está vacío, mientras las dos cuentas reales
+viven en `~/.claude-personal` y `~/.claude-teams`. Lo que se observó fue un
+monitor polleando cada 120 segundos durante horas, escribiendo
+`credential expired — gating poll` en su log, y mostrando nada.
 
 quartermaster encuentra todas las cuentas, y el número lo saca del disco.
 

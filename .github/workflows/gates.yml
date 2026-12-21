@@ -24,6 +24,9 @@
 # No lleva secretos a propósito. `make gate-winget-rojo` comprueba los caminos
 # que NO mandan nada (sin token, sin versión, con un token muerto), así que
 # corre con el token vacío: pasarle uno de verdad comprobaría otra cosa.
+#
+# Los permisos los pone quien llama, y los dos dan sólo `contents: read`. Y acá
+# nada usa git contra GitHub, así que el checkout no deja el token en el disco.
 name: gates
 on:
   workflow_call:
@@ -32,8 +35,10 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'   # >= 22.6: scripts/nodo.cjs lo verifica igual
       - run: npm install
@@ -78,8 +83,10 @@ jobs:
   dibujo:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
       - name: dependencias de dibujo
@@ -157,7 +164,7 @@ jobs:
       # ellas la causa de rechazo más común del sitio. Acá lo corre el gate.
       - run: pipx install shexli || pip install --user -U shexli
       - run: ./scripts/hacer-extension-zip.sh
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: extension-gnome
           path: dist/*.shell-extension.zip
@@ -173,13 +180,15 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - run: swiftc -O bin/qm-barra.swift -o "$RUNNER_TEMP/qm-barra"
       - run: >-
           ./scripts/captura-barra.sh "$RUNNER_TEMP/qm-barra" captura-barra
           test/fixtures/panel.json test/fixtures/panel-proyeccion.json
           test/fixtures/panel-dormida.json test/fixtures/panel-largos.json
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: barra-macos
@@ -198,7 +207,9 @@ jobs:
   bandeja:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       # El panel dibujado con los cuatro fixtures corridos a «ahora», en los dos
       # temas, y el gate con sus propias capturas guardadas: es la única forma
@@ -214,14 +225,14 @@ jobs:
         if: success() || failure()
         env:
           QM_CAPTURAS: captura-bandeja/gate
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: bandeja-windows
           path: captura-bandeja/
           if-no-files-found: error
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
       - run: npm install
@@ -243,7 +254,7 @@ jobs:
       # release, que es el peor día para enterarse.
       - run: choco install innosetup -y --no-progress
       - run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hacer-setup.ps1
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: instalador-windows
           path: dist/*-setup.exe

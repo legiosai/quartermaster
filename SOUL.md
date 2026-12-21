@@ -3,9 +3,9 @@
 **Mission:** nobody should discover their quota is gone by hitting the wall.
 
 **Metric:** the fraction of a machine's real **agent accounts** that the tool can
-report a live number for. Every existing tool scores 1 of N — they read the
-default credential and nothing else. On the machine this was written on, that is
-1 of 4, and the 1 is an empty directory.
+report a live number for. A tool that reads only the default credential scores
+1 of N. On the machine this was written on, that is 1 of 4, and the 1 is an
+empty directory.
 
 The metric used to say "Claude Code profiles". It was widened when Codex became
 a row: a person with a work seat, a personal subscription and a Codex account

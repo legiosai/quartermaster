@@ -41,11 +41,12 @@ Claude Code supports several profiles through `CLAUDE_CONFIG_DIR`, and each one
 has its own account and its own credential. A work seat and a personal
 subscription on the same laptop is ordinary.
 
-Every monitor out there reads **one** credential: the default directory's. On
-the machine this was written on, that means reading `~/.claude` — which is
-empty — while the two real accounts live in `~/.claude-personal` and
-`~/.claude-teams`. The observed result was a monitor polling every 120 seconds
-for hours, logging `credential expired — gating poll`, and displaying nothing.
+Some monitors track several accounts. One that reads a **single** credential,
+the default directory's, misses the rest. On the machine this was written on,
+that meant reading `~/.claude` — which is empty — while the two real accounts
+live in `~/.claude-personal` and `~/.claude-teams`. The observed result was a
+monitor polling every 120 seconds for hours, logging
+`credential expired — gating poll`, and displaying nothing.
 
 quartermaster finds every account, and reads the number from disk.
 

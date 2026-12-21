@@ -494,7 +494,7 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
   <h2>De dónde sale cada número</h2>
   <ul>
     <li><b>La cuota</b> sale de <code>cachedUsageUtilization</code>, dentro del <code>.claude.json</code> de cada perfil. Ya está en el disco: no hace falta ni red ni credencial, y por eso se lee aunque el token esté vencido.</li>
-    <li><b>Los perfiles</b> se descubren mirando todos los <code>CLAUDE_CONFIG_DIR</code> de la máquina, no sólo el directorio por defecto. Un asiento de trabajo y una suscripción personal son dos perfiles, y las demás herramientas ven uno.</li>
+    <li><b>Los perfiles</b> se descubren mirando todos los <code>CLAUDE_CONFIG_DIR</code> de la máquina, no sólo el directorio por defecto. Un asiento de trabajo y una suscripción personal son dos perfiles, y aparecen los dos.</li>
     <li><b>El consumo</b> sale de las transcripciones locales, en la ventana de <code>--dias</code>. Es el piso: siempre hay un número, aun con todos los tokens vencidos.</li>
     <li><b>Codex</b> no deja la cuota en el disco, así que ese cache es nuestro: se refresca solo si está viejo, salvo en <code>--breve</code>, que tiene que seguir tardando milisegundos.</li>
     <li><b>opencode</b> aporta los proveedores que tenga configurados, con el mismo tratamiento.</li>
