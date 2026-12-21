@@ -1,0 +1,50 @@
+# ¿Alguna dependencia de los lockfiles tiene una vulnerabilidad conocida?
+#
+# Lo mira OSV-Scanner. La corrida de los lunes existe porque un aviso puede salir
+# contra una dependencia que acá no cambió. La base se baja y se compara en el
+# runner: la lista de dependencias no se manda a ningún lado.
+#
+# Para aceptar un hallazgo por un tiempo, va en osv-scanner.toml, con el motivo y
+# una fecha en ignoreUntil.
+name: dependencias
+on:
+  push:
+    branches: [main]
+    paths: &manifiestos
+      - '**/package-lock.json'
+      - '**/pnpm-lock.yaml'
+      - '**/requirements*.txt'
+      - '**/Cargo.lock'
+      - 'osv-scanner.toml'
+      - '.github/workflows/dependencies.yml'
+  pull_request:
+    paths: *manifiestos
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependencias-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  osv-scanner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: bajar OSV-Scanner
+        env:
+          VERSION: v2.8.0
+          SHA256: 8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/osv-scanner" "https://github.com/google/osv-scanner/releases/download/$VERSION/osv-scanner_linux_amd64"
+          echo "$SHA256  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+      - name: mirar los lockfiles
+        run: '"$RUNNER_TEMP/osv-scanner" scan source --recursive --offline-vulnerabilities --download-offline-databases .'
