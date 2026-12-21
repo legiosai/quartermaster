@@ -39,6 +39,16 @@
 #
 # La excepción es extensions.gnome.org: no tiene API de subida. Ese sigue siendo
 # a mano, y el resumen lo recuerda con el link al artefacto.
+#
+# LAS ACCIONES VAN FIJADAS AL COMMIT, en todos los workflows. Un tag como `v5` lo
+# puede mover quien controle el repo de la acción, y acá adentro hay con qué
+# publicar en npm. El comentario dice de qué tag salió cada una. No se
+# actualizan solas: para subir una,
+#   gh api repos/<dueño>/<acción>/commits/<tag> --jq .sha
+#
+# Y ningún job de los que publican lee un cache de npm (`package-manager-cache:
+# false`). Hoy setup-node no lo prendería igual, porque el package.json no tiene
+# `packageManager`; así tampoco se prende el día que lo tenga.
 
 name: release
 
@@ -53,9 +63,10 @@ on:
         type: boolean
         default: false
 
+# Lo de todos es leer. El que necesita más lo pide en su job: `npm`, `release`
+# y `apt`. Los demás canales escriben en otros repos, con su propio secreto.
 permissions:
-  contents: write     # crear la release y subirle los archivos
-  id-token: write     # el provenance de npm
+  contents: read
 
 jobs:
   # ── qué canales están configurados ────────────────────────────────────
@@ -116,7 +127,9 @@ jobs:
     outputs:
       version: ${{ steps.leer.outputs.version }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - id: leer
         shell: bash
         run: |
@@ -142,6 +155,7 @@ jobs:
   # caminos porque ya no hay dos lugares donde agregarlo.
   gates:
     needs: version
+    # Con `./` y no con `$/`: ver ci.yml.
     uses: ./.github/workflows/gates.yml
 
   # ── el .deb y el zip de la extensión ──────────────────────────────────
@@ -149,10 +163,13 @@ jobs:
     needs: [version, gates]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+          package-manager-cache: false
       - run: npm install
       - run: ./scripts/hacer-deb.sh
       - run: ./scripts/hacer-extension-zip.sh
@@ -160,7 +177,7 @@ jobs:
         run: |
           cd dist
           sha256sum *.deb *.shell-extension.zip | tee SHA256-linux.txt
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: linux
           path: |
@@ -174,10 +191,13 @@ jobs:
     needs: [version, gates]
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+          package-manager-cache: false
       - run: npm install
       # gate-bandeja y gate-windows corrían acá, con este comentario: «el
       # instalador que se publica no puede salir de un árbol que no se comprobó
@@ -193,7 +213,7 @@ jobs:
           Get-ChildItem dist\*-setup.exe, dist\*-win.zip |
             ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
             Tee-Object dist\SHA256-windows.txt
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: windows
           path: |
@@ -208,11 +228,17 @@ jobs:
     if: (github.ref_type == 'tag' || inputs.publicar) && needs.canales.outputs.npm == 'si'
     runs-on: ubuntu-24.04
     environment: release
+    permissions:
+      contents: read
+      id-token: write   # publicar por OIDC, y el provenance
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+          package-manager-cache: false
           registry-url: 'https://registry.npmjs.org'
       - run: npm install
       # El npm de Node 22 es 10.x y no sabe publicar por OIDC (trusted
@@ -221,6 +247,9 @@ jobs:
       # legiosai/quartermaster, release.yml) y desde 0.1.30 el registro muestra
       # «GitHub Actions» como quien publicó. No hay NPM_TOKEN: se borró el
       # 18/11/2026, después de esa release.
+      #
+      # Va suelto, sin lockfile, porque es el npm mismo y no una dependencia: la
+      # versión es exacta y el registro no deja volver a publicar un número.
       - run: npm install -g npm@11.6.2
       # --provenance deja la firma que prueba que este tarball salió de este
       # repo, en este commit, en este workflow. Para algo que lee credenciales,
@@ -232,18 +261,24 @@ jobs:
     needs: [version, linux, windows]
     if: github.ref_type == 'tag' || inputs.publicar
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # crear la release y subirle los archivos
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: linux
           path: artefactos/linux
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: windows
           path: artefactos/windows
       - name: juntar y listar
         id: juntar
+        env:
+          V: ${{ needs.version.outputs.version }}
         run: |
           mkdir -p publicar
           cp artefactos/linux/*.deb artefactos/linux/*.shell-extension.zip publicar/
@@ -261,7 +296,7 @@ jobs:
             echo 'npm install -g @legios/quartermaster           # cualquier lado'
             echo '```'
             echo
-            echo 'En Windows, `quartermaster-${{ needs.version.outputs.version }}-setup.exe` de acá abajo:'
+            echo "En Windows, \`quartermaster-$V-setup.exe\` de acá abajo:"
             echo 'por usuario, sin UAC, deja `qm` en el PATH y la bandeja en el menú Inicio.'
             echo
             echo 'En Debian y Ubuntu, el `.deb`. La extensión de GNOME, el `.shell-extension.zip`.'
@@ -273,7 +308,9 @@ jobs:
             echo '```'
             echo FIN
           } >> "$GITHUB_OUTPUT"
-      - uses: softprops/action-gh-release@v3
+      # `gh release` haría lo mismo sin una acción de terceros. Queda ésta, fijada
+      # al commit, porque el camino que publica sólo se prueba publicando.
+      - uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           files: publicar/*
           body: ${{ steps.juntar.outputs.notas }}
@@ -337,10 +374,13 @@ jobs:
       contents: write   # empujar a la rama publicacion
       actions: write    # despachar pages.yml
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: true   # publicacion.sh empuja con las del checkout
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+          package-manager-cache: false
       - run: sudo apt-get update && sudo apt-get install -y dpkg-dev apt-utils
       - name: la clave de firma
         env:
@@ -417,10 +457,13 @@ jobs:
     outputs:
       publicado: ${{ steps.empujar.outputs.publicado }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: generar y empujar
         id: empujar
         env:
@@ -472,10 +515,13 @@ jobs:
     if: needs.canales.outputs.winget == 'si'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: armar los manifests y mandarlos
         shell: pwsh
         env:
@@ -528,7 +574,9 @@ jobs:
     outputs:
       publicado: ${{ steps.empujar.outputs.publicado }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: empujar al AUR
         id: empujar
         env:
@@ -583,6 +631,8 @@ jobs:
     if: always() && needs.release.result == 'success'
     runs-on: ubuntu-24.04
     steps:
+      # Los ${{ }} de este script son el `result` de cada job y los si/no/apagado
+      # que escribe este mismo workflow: ninguno trae texto de afuera.
       - name: el estado de cada canal
         env:
           V: ${{ needs.version.outputs.version }}

@@ -44,10 +44,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+permissions:
+  contents: read
+
 jobs:
   gates:
     # En un PR de este mismo repo, el evento `push` ya corrió los gates sobre el
     # mismo sha. El de `pull_request` sólo aporta algo cuando viene de un fork,
     # que es donde no hubo push a esta rama.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    # Con `./` y no con `$/`: en un job, GitHub lee el workflow del mismo commit
+    # que éste, no del disco del runner, y es la forma que busca gate-copias.
     uses: ./.github/workflows/gates.yml
