@@ -497,7 +497,7 @@ personal 23/75%<span class="w">!</span> · teams 9/42% · codex 49/59%</pre>
   <h2>Where each number comes from</h2>
   <ul>
     <li><b>The quota</b> comes from <code>cachedUsageUtilization</code>, inside each profile's <code>.claude.json</code>. It is already on the disk: no network and no credential are needed, which is why it is read even when the token has expired.</li>
-    <li><b>The profiles</b> are found by looking at every <code>CLAUDE_CONFIG_DIR</code> on the machine, not only the default directory. A work seat and a personal subscription are two profiles, and every other tool sees one.</li>
+    <li><b>The profiles</b> are found by looking at every <code>CLAUDE_CONFIG_DIR</code> on the machine, not only the default directory. A work seat and a personal subscription are two profiles, and both show up.</li>
     <li><b>The usage</b> comes from the local transcripts, over the <code>--dias</code> window. It is the floor: there is always a number, even with every token expired.</li>
     <li><b>Codex</b> does not leave its quota on the disk, so that cache is ours: it refreshes itself only when stale, except under <code>--breve</code>, which has to keep taking milliseconds.</li>
     <li><b>opencode</b> contributes whichever providers it has configured, treated the same way.</li>
