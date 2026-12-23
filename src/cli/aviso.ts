@@ -19,16 +19,16 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cuotaGuardada, proyeccionDe } from '../adapters/cuota-guardada.ts';
+import { cuotaDeCuenta, proyeccionDe } from '../adapters/cuota-guardada.ts';
 import { directorioCache } from '../adapters/historial.ts';
 import { leerStdin, perfilDeLaStatusline } from '../adapters/statusline.ts';
 import { decidirAviso, podar, UMBRAL_POR_DEFECTO, type Decision } from '../core/aviso.ts';
 import { nombreCorto, type Config } from '../core/config.ts';
 import { elegir, frenaVigente, type Evaluada } from '../core/eleccion.ts';
-import { descubrirPerfiles } from '../core/perfiles.ts';
+import { descubrirPerfiles, mismaCuenta } from '../core/perfiles.ts';
 import { nombreVentana } from '../core/tipos.ts';
 import { duracion } from '../render/barras.ts';
-import { candidata, comoArrancar, perfilesVisibles } from './mejor.ts';
+import { candidatas, comoArrancar, perfilesVisibles } from './mejor.ts';
 import { tr } from '../core/idioma.ts';
 
 /**
@@ -109,9 +109,11 @@ export async function correrAviso(cfg: Config, argv: readonly string[]): Promise
     const nombre = perfilDeLaStatusline();
     // El perfil actual se mira aunque la configuración lo esconda: esconderlo
     // de la tabla no es lo mismo que no querer saber que se te acaba.
-    const actual = descubrirPerfiles().find((p) => p.nombre === nombre);
+    const todos = descubrirPerfiles();
+    const actual = todos.find((p) => p.nombre === nombre);
     if (actual === undefined) return 0;
-    const cuota = cuotaGuardada(actual);
+    const cuenta = mismaCuenta(actual, todos);
+    const cuota = cuotaDeCuenta(cuenta);
     if (cuota.estado !== 'ok') return 0;
 
     const frena = frenaVigente(cuota.ventanas, ahora);
@@ -128,10 +130,10 @@ export async function correrAviso(cfg: Config, argv: readonly string[]): Promise
 
     // Las otras cuentas se leen sólo cuando hay algo que decir: el caso de
     // siempre —todo bien— no paga ni una credencial más.
-    const otras = perfilesVisibles(cfg)
-      .filter((p) => p.nombre !== actual.nombre)
-      .map((p) => candidata(p, ahora));
-    const alternativa = elegir(otras, ahora).elegida;
+    // Los que están en ESTA cuenta no son otra: se frenan juntos.
+    const deEsta = new Set(cuenta.map((p) => p.nombre));
+    const otras = perfilesVisibles(cfg).filter((p) => !deEsta.has(p.nombre));
+    const alternativa = elegir(candidatas(otras, ahora), ahora).elegida;
 
     guardarMemoria(podar([...memoria, ...d.claves], ahora));
     process.stdout.write(

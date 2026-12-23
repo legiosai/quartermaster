@@ -362,7 +362,7 @@ function leerNumeros(): { numeros: Numero[] | null; error?: string } {
         medidoMs: c.estado === 'ok' ? c.medidoEn.getTime() : null,
         origen: c.estado === 'ok' ? c.origen : null,
         frase: c.estado === 'ok' ? null : entorno.redactar(frase(c, entorno.sinCasa(perfil.directorio))),
-        statusline: statuslineEnCache(perfil.nombre) !== null,
+        statusline: statuslineEnCache(perfil.nombre, perfil.cuenta?.id) !== null,
         oculta: false,
         dormida,
         ultimoUsoMs: ultimoUso?.getTime() ?? null,

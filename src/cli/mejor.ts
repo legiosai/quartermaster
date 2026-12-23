@@ -16,17 +16,20 @@
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { estadoCredencial } from '../adapters/credenciales.ts';
-import { cuotaGuardada, proyeccionDe } from '../adapters/cuota-guardada.ts';
+import { cuotaDeCuenta, proyeccionDe } from '../adapters/cuota-guardada.ts';
 import { nombreCorto, seleccionar, type Config } from '../core/config.ts';
 import { elegir, frenaVigente, type Candidata, type Evaluada } from '../core/eleccion.ts';
-import { descubrirPerfiles } from '../core/perfiles.ts';
+import { agruparPorCuenta, descubrirPerfiles, mismaCuenta } from '../core/perfiles.ts';
 import { nombreVentana, type Perfil } from '../core/tipos.ts';
 import { tr } from '../core/idioma.ts';
 
-/** Lo que hace falta de un perfil para compararlo: credencial, cuota guardada y su proyección. */
-export function candidata(perfil: Perfil, ahora = Date.now()): Candidata {
+/**
+ * Lo que hace falta de un perfil para compararlo: credencial, cuota guardada y su
+ * proyección. La cuota es la de la cuenta: si otro perfil la leyó después, vale ésa.
+ */
+export function candidata(perfil: Perfil, ahora = Date.now(), cuenta: readonly Perfil[] = [perfil]): Candidata {
   const cred = estadoCredencial(perfil);
-  const cuota = cuotaGuardada(perfil);
+  const cuota = cuotaDeCuenta(cuenta);
   const frena = cuota.estado === 'ok' ? frenaVigente(cuota.ventanas, ahora) : null;
   return {
     nombre: perfil.nombre,
@@ -41,6 +44,21 @@ export function candidata(perfil: Perfil, ahora = Date.now()): Candidata {
 /** Los perfiles que la configuración deja ver: `--mejor` no elige uno que escondiste. */
 export function perfilesVisibles(cfg: Config): Perfil[] {
   return seleccionar(descubrirPerfiles().map((perfil) => ({ perfil })), cfg).filas.map((f) => f.perfil);
+}
+
+/**
+ * Una candidata por CUENTA. Dos perfiles en la misma cuenta tienen el mismo lugar:
+ * ofrecer uno como alternativa del otro es mandar a alguien a la misma pared.
+ *
+ * De cada cuenta va el primer perfil con sesión, que es en el que se puede arrancar.
+ */
+export function candidatas(perfiles: readonly Perfil[], ahora = Date.now()): Candidata[] {
+  const todos = descubrirPerfiles();
+  return agruparPorCuenta(perfiles).map((grupo) => {
+    const cuenta = mismaCuenta(grupo[0]!, todos);
+    const evaluadas = grupo.map((p) => candidata(p, ahora, cuenta));
+    return evaluadas.find((c) => c.credencial !== 'sin') ?? evaluadas[0]!;
+  });
 }
 
 /** `~/.claude-teams` en vez de la ruta entera: es para leer, no para copiar a ciegas. */
@@ -115,7 +133,7 @@ export function correrMejor(cfg: Config, argv: readonly string[], ahora = Date.n
   const propios = corte < 0 ? argv : argv.slice(0, corte);
   const comando = corte < 0 ? [] : argv.slice(corte + 1);
 
-  const e = elegir(perfilesVisibles(cfg).map((p) => candidata(p, ahora)), ahora);
+  const e = elegir(candidatas(perfilesVisibles(cfg), ahora), ahora);
 
   if (propios.includes('--json')) {
     console.log(

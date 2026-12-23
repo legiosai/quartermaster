@@ -7,7 +7,7 @@
 // deduplica por requestId porque una sesión reanudada o bifurcada reescribe
 // los mismos requests en un archivo nuevo, y contarlos dos veces infla todo.
 
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { CONSUMO_VACIO, type Consumo, type Perfil } from '../core/tipos.ts';
 import type { Compactacion, Registros, Uso } from '../core/desglose.ts';
@@ -53,9 +53,9 @@ function nuevoAcumulador(): Acumulador {
  * exactamente donde hace falta, porque es la barra la que decide a qué cuenta
  * le pregunta la cuota.
  */
-export function ultimaActividad(perfil: Perfil): Date | null {
+export function ultimaActividad(de: UnoOVarios): Date | null {
   let masNuevo = 0;
-  for (const archivo of transcripciones(perfil)) {
+  for (const archivo of transcripciones(de)) {
     try {
       const m = statSync(archivo).mtimeMs;
       if (m > masNuevo) masNuevo = m;
@@ -66,9 +66,39 @@ export function ultimaActividad(perfil: Perfil): Date | null {
   return masNuevo === 0 ? null : new Date(masNuevo);
 }
 
-/** Todos los .jsonl de un perfil, recursivo. */
-export function transcripciones(perfil: Perfil): string[] {
-  const raiz = join(perfil.directorio, 'projects');
+/** Un perfil, o todos los que están en la misma cuenta. */
+export type UnoOVarios = Perfil | readonly Perfil[];
+
+/**
+ * Las carpetas `projects` de esos perfiles, cada una una sola vez.
+ *
+ * Por ruta REAL: hay quien enlaza `~/.claude-work/projects` a la del perfil por
+ * defecto para compartir el historial, y ahí dos rutas son los mismos archivos.
+ */
+function raices(de: UnoOVarios): string[] {
+  const vistas = new Set<string>();
+  const salida: string[] = [];
+  for (const p of 'directorio' in de ? [de] : de) {
+    const raiz = join(p.directorio, 'projects');
+    let real: string;
+    try {
+      real = realpathSync(raiz);
+    } catch {
+      continue;
+    }
+    if (vistas.has(real)) continue;
+    vistas.add(real);
+    salida.push(raiz);
+  }
+  return salida;
+}
+
+/** Todos los .jsonl de un perfil —o de una cuenta—, recursivo. */
+export function transcripciones(de: UnoOVarios): string[] {
+  return raices(de).flatMap(transcripcionesEn);
+}
+
+function transcripcionesEn(raiz: string): string[] {
   if (!existsSync(raiz)) return [];
   const salida: string[] = [];
   const caminar = (dir: string): void => {
@@ -130,12 +160,12 @@ const MARCAS_CONSUMO = ['"usage"'];
  * llamada), su propio filtro por mtime, y los archivos se recorren en el mismo
  * orden, así que la primera copia que gana es la misma.
  */
-export function consumoEnVentanas(perfil: Perfil, desdes: readonly Date[]): Consumo[] {
+export function consumoEnVentanas(de: UnoOVarios, desdes: readonly Date[]): Consumo[] {
   const cortes = desdes.map((d) => d.getTime());
   const accs = cortes.map(() => nuevoAcumulador());
   const vistos = cortes.map(() => new Set<string>());
 
-  for (const archivo of transcripciones(perfil)) {
+  for (const archivo of transcripciones(de)) {
     // Si el archivo entero es más viejo que una ventana, para esa ventana no
     // existe. Si es más viejo que todas, ni se abre.
     let mtime: number;
@@ -243,9 +273,8 @@ const numero = (v: unknown): number => (typeof v === 'number' && Number.isFinite
  *   · **`<synthetic>` no es un request**: es un mensaje que Claude Code arma
  *     sin llamar a la API (un error, una interrupción), y su usage es cero.
  */
-export function usosDesde(perfil: Perfil, desde: Date): Registros {
+export function usosDesde(de: UnoOVarios, desde: Date): Registros {
   const corte = desde.getTime();
-  const raiz = join(perfil.directorio, 'projects');
   const usos: Uso[] = [];
   const compactaciones: Compactacion[] = [];
   const vistos = new Set<string>();
@@ -259,18 +288,19 @@ export function usosDesde(perfil: Perfil, desde: Date): Registros {
   //
   // Y el filtro por fecha va antes que `hiloDe()`: el .meta.json de un
   // subagente de hace un mes no hace falta abrirlo.
-  const hilos = transcripciones(perfil)
-    .filter((archivo) => {
+  const hilos = raices(de)
+    .flatMap((raiz) => transcripcionesEn(raiz).map((archivo) => ({ raiz, archivo })))
+    .filter(({ archivo }) => {
       try {
         return statSync(archivo).mtimeMs >= corte;
       } catch {
         return false;
       }
     })
-    .map((archivo) => ({ archivo, ...hiloDe(archivo) }))
+    .map(({ raiz, archivo }) => ({ raiz, archivo, ...hiloDe(archivo) }))
     .sort((a, b) => Number(a.agente !== null) - Number(b.agente !== null));
 
-  for (const { archivo, sesion, agente } of hilos) {
+  for (const { raiz, archivo, sesion, agente } of hilos) {
     archivos += 1;
     // El nombre codificado del directorio, por si ningún record trae `cwd`.
     const carpeta = relative(raiz, archivo).split(sep)[0] ?? null;

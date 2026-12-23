@@ -70,6 +70,7 @@ Each entry of `perfiles`:
   "perfil": ".claude-teams",     // the config directory's name
   "directorio": "~/.claude-teams",
   "cuenta": "quien@ejemplo.com", // null if unknown. --redactado masks it
+  "compartida": { … } | null,    // other profiles signed in to this same account
   "plan": "claude_max",          // an IDENTIFIER, as the provider reports it. null if unknown
   "planNombre": "Ultra · 20x",   // what to DRAW. Falls back to `plan`; null only when `plan` is
   "credencial": "vigente (6h02m)",   // a SENTENCE, for humans. Never a token.
@@ -101,6 +102,33 @@ label, so do not parse it. `plan` keeps its old meaning so a consumer that
 matches on it (`free`, `team_tier_1`) does not break. Output from a `qm` older
 than the field has no `planNombre`, so fall back to `plan`. For opencode and
 Antigravity rows `planNombre` is `plan` as it comes.
+
+### `compartida` — one account, several profiles
+
+```jsonc
+"compartida": {
+  "perfiles": [                       // every profile in the account, this one included
+    { "perfil": ".claude",      "directorio": "~/.claude" },
+    { "perfil": ".claude-work", "directorio": "~/.claude-work" }
+  ],
+  "nombre": "main + work",            // what to call the account
+  "frase": "same account in 2 profiles: main + work"   // prose, do not parse
+}
+```
+
+`null` in the usual case, one profile per account. Quota belongs to the account,
+so two Claude Code profiles signed in to the same one are **one entry**, with the
+newest reading either of them has. Up to 0.1.32 they were two entries with the
+same numbers, which reads as twice the quota.
+
+**Draw `frase` when it is there.** The merge can be on purpose or a login that
+landed in the wrong account, and a card that disappears without a word hides the
+second case. A consumer that looks an entry up by profile name has to look in
+`compartida.perfiles` too: only one of the names is in `perfil`.
+
+"The same account" means the same person **and** the same organization. One email
+can hold a personal plan and a Teams seat, each with its own quota, and those stay
+apart. So do two profiles when either id is missing.
 
 ### `presupuesto`
 

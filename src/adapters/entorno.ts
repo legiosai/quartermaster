@@ -23,6 +23,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir, release, type as tipoSO } from 'node:os';
 import { join } from 'node:path';
 import { tr } from '../core/idioma.ts';
+import { PATRON_BARRA_MAC } from './barra.ts';
 import { directorioCache, directorioViejo } from './directorio-cache.ts';
 
 const UUID_EXTENSION = 'quartermaster@legios';
@@ -451,9 +452,9 @@ export function barraMac(): BarraMac {
   const binario = join(directorioCache(), 'qm-barra');
   const compilada = existsSync(binario);
   // El lanzador hace `exec` del binario compilado, así que el proceso vivo es
-  // ése. El patrón exige el final del nombre: así no cuenta un `swiftc` que
-  // está compilando `qm-barra.swift`.
-  const pg = correr('pgrep', ['-f', 'quartermaster/qm-barra( |$)']);
+  // ése. El patrón exige las dos puntas: así no cuenta un `swiftc` que está
+  // compilando `qm-barra.swift`, ni quien sólo nombra la ruta.
+  const pg = correr('pgrep', ['-f', PATRON_BARRA_MAC]);
   const pids = 'valor' in pg ? pg.valor.split('\n').map((p) => p.trim()).filter((p) => /^\d+$/.test(p)) : [];
   const procesos = conArranque(pids);
   const logs = ['/opt/homebrew/var/log/quartermaster.log', '/usr/local/var/log/quartermaster.log'];

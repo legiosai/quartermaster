@@ -116,7 +116,7 @@ function label(w) {
 }
 const profiles = estado.perfiles ?? [];
 if (!profiles.length) morirCon(tr('Sin perfiles', 'No profiles'), tr('No hay perfiles en esta máquina.', 'No profiles found on this machine.'));
-const named = p => mark(p) + escape(nombreCorto(p.perfil));
+const named = p => mark(p) + escape(p.compartida?.nombre ?? nombreCorto(p.perfil));
 const chosen = estado.frenaPrimero;
 const leader = chosen && profiles.find(p => p.perfil === chosen.perfil && (!chosen.producto || chosen.producto === p.producto));
 function compact(p) {
@@ -130,6 +130,8 @@ const date = new Intl.DateTimeFormat(tr('es', 'en-US'),{month:'short',day:'numer
 const tooltip = profiles.map(p => {
   const q = p.cuota;
   const lines = ['<b>' + named(p) + '</b> · ' + escape(p.producto)];
+  // Varios perfiles en la misma cuenta: una sola entrada, y se dice.
+  if (p.compartida) lines.push(escape(p.compartida.frase));
   if (q.barraAlternativa) lines.push(tr('Medidor · ', 'Meter · ') + escape(label(q.barraAlternativa)));
   const windows = q.ventanas ?? q.mostrar ?? [];
   if (!windows.length) lines.push(escape(q.frase || tr('Sin lectura de cuota', 'No quota reading')));

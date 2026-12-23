@@ -19,6 +19,8 @@ import type { ResultadoCuota, VentanaCuota } from '../core/tipos.ts';
 const ARCHIVO = 'endpoint.json';
 
 interface Guardado {
+  /** `Cuenta.id` de quien lo midió. Falta en lo que dejó un qm anterior. */
+  cuenta?: string;
   medidoEn: string;
   ventanas: (Omit<VentanaCuota, 'reinicia'> & { reinicia: string | null })[];
 }
@@ -31,12 +33,25 @@ function leerTodo(): Record<string, Guardado> {
   }
 }
 
+/**
+ * ¿La lectura guardada es de otra cuenta que la que tiene hoy el perfil?
+ *
+ * El cache se indexa por perfil, y un `/login` cambia la cuenta sin cambiar el
+ * perfil: el número de la anterior quedaba dibujado al lado del mail de la
+ * nueva hasta el próximo calentado. Una lectura sin marca es de un qm anterior
+ * y se acepta: se reescribe sola en unos minutos.
+ */
+export function deOtraCuenta(guardada: string | null | undefined, actual: string | null): boolean {
+  return guardada !== undefined && guardada !== null && actual !== null && guardada !== actual;
+}
+
 /** Guarda una lectura del endpoint. Si no se puede escribir, se pierde la edad y nada más. */
-export function guardarEndpoint(perfil: string, cuota: ResultadoCuota): void {
+export function guardarEndpoint(perfil: string, cuota: ResultadoCuota, cuenta: string | null = null): void {
   if (cuota.estado !== 'ok') return;
   try {
     const todo = leerTodo();
     todo[perfil] = {
+      ...(cuenta === null ? {} : { cuenta }),
       medidoEn: cuota.medidoEn.toISOString(),
       ventanas: cuota.ventanas.map((v) => ({ ...v, reinicia: v.reinicia?.toISOString() ?? null })),
     };
@@ -48,10 +63,10 @@ export function guardarEndpoint(perfil: string, cuota: ResultadoCuota): void {
   }
 }
 
-export function endpointEnCache(perfil: string): ResultadoCuota | null {
+export function endpointEnCache(perfil: string, cuenta: string | null = null): ResultadoCuota | null {
   if (!existsSync(rutaParaLeer(ARCHIVO))) return null;
   const g = leerTodo()[perfil];
-  if (g === undefined) return null;
+  if (g === undefined || deOtraCuenta(g.cuenta, cuenta)) return null;
   const medidoEn = new Date(g.medidoEn);
   if (Number.isNaN(medidoEn.getTime())) return null;
   return {
