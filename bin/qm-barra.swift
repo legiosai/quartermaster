@@ -343,12 +343,20 @@ struct PerfilVista {
     let nombre: String
     let directorio: String
     let cuenta: String?
+    /// Los otros perfiles logueados en esta misma cuenta, dicho por qm. nil si es uno.
+    let compartida: String?
+    /// «main + work»: cómo se llama esa cuenta. nil si es uno.
+    let nombreCompartido: String?
+    /// Los directorios de TODOS los perfiles de la cuenta: cualquiera puede traer
+    /// la lectura nueva, así que se vigilan todos.
+    let directorios: [String]
     let plan: String?
     let providerID: String?
     let windows: [Ventana]
     var inOverview: Bool { !dormida && hayNumero && !windows.isEmpty }
     var displayName: String {
         if producto == "codex", nombre == "codex" { return "Codex" }
+        if let n = nombreCompartido { return nombre == ".claude" ? n.prefix(1).uppercased() + n.dropFirst() : n }
         if producto == "claude", nombre == ".claude" { return "Main" }
         return producto == "claude" ? corto(nombre) : nombre
     }
@@ -481,11 +489,17 @@ func leer() -> Lectura {
                 barraPre = pp["barra"] as? String
             }
         }
+        let compartida = p["compartida"] as? [String: Any]
+        let directorio = p["directorio"] as? String ?? ""
+        let hermanos = (compartida?["perfiles"] as? [[String: Any]] ?? []).compactMap { $0["directorio"] as? String }
         return PerfilVista(
             producto: p["producto"] as? String ?? "claude",
             nombre: p["perfil"] as? String ?? "?",
-            directorio: p["directorio"] as? String ?? "",
+            directorio: directorio,
             cuenta: p["cuenta"] as? String,
+            compartida: compartida?["frase"] as? String,
+            nombreCompartido: compartida?["nombre"] as? String,
+            directorios: hermanos.isEmpty ? [directorio] : hermanos,
             // planNombre es el que se dibuja; `plan` queda para un qm anterior.
             plan: (p["planNombre"] as? String) ?? (p["plan"] as? String),
             providerID: p["plan"] as? String,
@@ -923,6 +937,7 @@ final class VistaCuenta: NSView {
     private let titulo: String
     private let icono: NSImage?
     private let cuenta: String?
+    private let compartida: String?
     private let plan: String?
     private let leida: String?
     private let vieja: Bool
@@ -955,6 +970,7 @@ final class VistaCuenta: NSView {
         self.titulo = p.displayName
         self.icono = icono
         self.cuenta = p.cuenta
+        self.compartida = p.compartida
         self.plan = p.plan
         self.historia = p.historia
         // Silencio es el bug: si no hay número, hay una frase.
@@ -1150,6 +1166,12 @@ final class VistaCuenta: NSView {
                 }
                 if let c = cada { escribir(c, 0, y, f2, .tertiaryLabelColor, derecha: der) }
             }
+            y += 15
+        }
+        // Varios perfiles en la misma cuenta van en una sola tarjeta, y se dice:
+        // puede ser a propósito o un login que quedó en la cuenta equivocada.
+        if let c = compartida {
+            if dibujar { escribir(c, nx, y, letra(11), .secondaryLabelColor, ancho: der - nx) }
             y += 15
         }
         y += 10
@@ -1711,9 +1733,9 @@ final class Barra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// que se prueban las dos formas.
     func vigilar(_ perfiles: [PerfilVista]) {
         var rutas: Set<String> = []
-        for p in perfiles where !p.directorio.isEmpty {
-            rutas.insert((p.directorio as NSString).appendingPathComponent(".claude.json"))
-            rutas.insert(p.directorio + ".json")
+        for d in perfiles.flatMap(\.directorios) where !d.isEmpty {
+            rutas.insert((d as NSString).appendingPathComponent(".claude.json"))
+            rutas.insert(d + ".json")
         }
         for ruta in rutas where !vigilando.contains(ruta) {
             armar(ruta)

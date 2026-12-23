@@ -28,6 +28,13 @@ export interface Cuenta {
    * que `plan`; por eso se lee siempre con `planParaMostrar()`.
    */
   readonly planNombre?: string | null;
+  /**
+   * Qué cuenta es, para compararla con otra: persona y organización juntas. El
+   * mail no alcanza, porque el mismo mail puede tener un plan personal y un
+   * asiento de Teams, cada uno con su cuota. Es un hash, y null si falta
+   * cualquiera de los dos: sólo sirve para decir «es la misma».
+   */
+  readonly id?: string | null;
 }
 
 /** Lo que sabemos de una credencial SIN mirar el secreto. */

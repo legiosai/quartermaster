@@ -31,6 +31,33 @@ export const hora = (d: Date): string =>
 export const ENDPOINT = 'https://api.anthropic.com/api/oauth/usage';
 
 /**
+ * Pide la cuota de una CUENTA, una sola vez, con el perfil que pueda.
+ *
+ * Con el token vencido en un perfil sirve el del otro. Con un 429 no: el freno es
+ * de la cuenta, y volver a preguntar con otro token sería saltearlo.
+ */
+export async function consultarCuotaDeCuenta(
+  perfiles: readonly Perfil[],
+  consultar: (perfil: Perfil) => Promise<ResultadoCuota> = consultarCuota,
+): Promise<{ cuota: ResultadoCuota; perfil: Perfil }> {
+  const ahora = Date.now();
+  const frenado = perfiles.find((p) => (frenadoHasta(p.nombre)?.getTime() ?? 0) > ahora);
+  const candidatos = frenado !== undefined ? [frenado] : perfiles;
+  let primera: { cuota: ResultadoCuota; perfil: Perfil } | null = null;
+  for (const perfil of candidatos) {
+    const cuota = await consultar(perfil);
+    if (cuota.estado === 'ok') return { cuota, perfil };
+    primera ??= { cuota, perfil };
+    // Un llavero que no se deja leer es de ESE perfil; lo demás (sin red, 429,
+    // una respuesta rara) le pasaría igual al siguiente.
+    const esDelPerfil = cuota.estado === 'vencida' || cuota.estado === 'sin-credencial' ||
+      (cuota.estado === 'error' && estadoCredencial(perfil).error !== null);
+    if (!esDelPerfil) return { cuota, perfil };
+  }
+  return primera!;
+}
+
+/**
  * Pide la cuota de UN perfil. No refresca el token: si está vencido lo dice y
  * devuelve la frase que lo arregla (ver SOUL.md, non-goals).
  */

@@ -76,6 +76,7 @@ function badge(p, framed = true) {
   return holder;
 }
 function nameOf(p) {
+  if (p.compartida) return p.perfil === '.claude' ? p.compartida.nombre.replace(/^main/, 'Main') : p.compartida.nombre;
   if (p.producto === 'claude') return p.perfil.replace(/^\.claude-?/, '') || 'Main';
   if (p.producto === 'codex' && p.perfil === 'codex') return 'Codex';
   return p.perfil;
@@ -430,6 +431,8 @@ function buildBoard() {
     const th = header(row, '', 'row', 'account-cell');
     th.id = id;
     th.append(profileButton(p));
+    // Varios perfiles en la misma cuenta van en una sola fila, y se dice.
+    if (p.compartida) th.append(el('span', 'profile-age', p.compartida.frase));
     if (hasWindows) {
       const elapsed = age(p);
       if (Number.isFinite(elapsed)) th.append(el('span', 'profile-age', readingAge(elapsed)));
@@ -643,7 +646,8 @@ function openProfile(p, chosen) {
   const expanded = body.querySelector('details')?.open && $('profile').open;
   body.replaceChildren();
   const q = p.cuota;
-  const identity = [p.cuenta, p.directorio, p.credencial].filter(Boolean);
+  const directories = p.compartida ? p.compartida.perfiles.map((x) => x.directorio) : [p.directorio];
+  const identity = [p.cuenta, p.compartida?.frase, ...directories, p.credencial].filter(Boolean);
   if (identity.length) body.append(el('p', 'reading-asof', identity.join(' · ')));
   if (!windowsOf(p).length) {
     const missing = section(p.relevancia?.dormida ? 'Inactive profile' : 'No quota reading', 'missing');

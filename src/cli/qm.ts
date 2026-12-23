@@ -17,13 +17,13 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { ofrecerBarra } from '../adapters/barra.ts';
 import { correrDesglose } from './desglose.ts';
-import { descubrirPerfiles, planParaMostrar } from '../core/perfiles.ts';
+import { agruparPorCuenta, descubrirPerfiles, leerCuenta, planParaMostrar } from '../core/perfiles.ts';
 import { estadoCredencial } from '../adapters/credenciales.ts';
 import { consumoEnVentanas, transcripciones, ultimaActividad } from '../adapters/transcripciones.ts';
 import { anotar, claveBarra, muestras, type Lectura } from '../adapters/historial.ts';
 import { proyectar, VENTANA_AJUSTE_MS, type Proyeccion } from '../core/proyeccion.ts';
 import { frasePresupuesto, presupuestoDiario, type Presupuesto } from '../core/presupuesto.ts';
-import { consultarCuota } from '../adapters/cuota.ts';
+import { consultarCuotaDeCuenta } from '../adapters/cuota.ts';
 import { alternativaDeLaBarra } from '../adapters/utilizacion.ts';
 import {
   codexEnCache,
@@ -45,16 +45,16 @@ import {
   perfilAntigravity,
   ultimaActividadAntigravity,
 } from '../adapters/antigravity.ts';
-import { endpointEnCache, frenadoHasta, guardarEndpoint, masNueva } from '../adapters/cache-endpoint.ts';
-import { guardarStatusline, leerStdin, perfilDeLaStatusline, sesionDeStatusline, statuslineEnCache, superponer } from '../adapters/statusline.ts';
-import { cuotaGuardada } from '../adapters/cuota-guardada.ts';
+import { endpointEnCache, guardarEndpoint, masNueva } from '../adapters/cache-endpoint.ts';
+import { directorioDeLaStatusline, guardarStatusline, leerStdin, perfilDeLaStatusline, sesionDeStatusline, superponer } from '../adapters/statusline.ts';
+import { cuotaDeCuenta, endpointDeCuenta, frenoDeCuenta, guardarEndpointDeCuenta, statuslineDeCuenta } from '../adapters/cuota-guardada.ts';
 import { correrMejor } from './mejor.ts';
 import { correrAviso } from './aviso.ts';
 import { UMBRAL_POR_DEFECTO } from '../core/aviso.ts';
 import { decidirConsulta } from '../core/pedir.ts';
 import { idioma, idiomaPedido, tr } from '../core/idioma.ts';
 import { diagnostico } from './diagnostico.ts';
-import { APARIENCIAS, cuentaPedida, esApariencia, guardarApariencia, guardarIdioma, leerConfigUsuario, RUTA_CONFIG, seleccionar, type Config } from '../core/config.ts';
+import { APARIENCIAS, cuentaPedida, esApariencia, guardarApariencia, guardarIdioma, leerConfigUsuario, RUTA_CONFIG, seleccionar, seVe, type Config } from '../core/config.ts';
 import {
   DIAS_DORMIDA,
   elQueFrena,
@@ -373,7 +373,13 @@ function parsearArgs(argv: readonly string[]): Opciones | string {
 interface FilaPerfil {
   /** De qué producto es esta fila. Lo único que distingue una cuenta de otra. */
   producto: 'claude' | 'codex' | 'opencode' | 'antigravity';
+  /** El perfil que le da nombre a la fila. */
   perfil: Perfil;
+  /**
+   * Todos los perfiles logueados en esta cuenta, `perfil` incluido. Sólo en las
+   * de Claude: es lo único que tiene varios directorios por cuenta.
+   */
+  perfiles?: readonly Perfil[];
   veredicto: string;
   cuota: ResultadoCuota;
   /** Por qué no se usó el número del endpoint, cuando se pidió y no salió. */
@@ -755,13 +761,17 @@ function cuotaDeLimite(prov: string, lim: LimiteOpencode | undefined): Resultado
 }
 
 async function medir(o: Opciones): Promise<FilaPerfil[]> {
-  const perfiles = descubrirPerfiles();
+  const cuentas = agruparPorCuenta(descubrirPerfiles());
   const desde = new Date(Date.now() - o.dias * 24 * 3600_000);
   const desdeVentana = new Date(Date.now() - o.ventanaH * 3600_000);
 
   const claude = await Promise.all(
-    perfiles.map(async (perfil): Promise<FilaPerfil> => {
-      const cred = estadoCredencial(perfil);
+    cuentas.map(async (perfiles): Promise<FilaPerfil> => {
+      const perfil = perfiles[0]!;
+      // Con varios perfiles en la cuenta, la credencial que se cuenta es la que
+      // sirve: una vencida al lado de una vigente no frena nada.
+      const creds = perfiles.map(estadoCredencial);
+      const cred = creds.find((c) => c.presente && !c.vencida && c.error === null) ?? creds[0]!;
       const veredicto = veredictoCredencial(cred);
 
       // El cache primero: es gratis y no necesita credencial. Se toma la más
@@ -769,16 +779,15 @@ async function medir(o: Opciones): Promise<FilaPerfil[]> {
       // vez que se consultó el endpoint.
       // Encima, lo que dejó la statusline: la sesión y la semanal de la última
       // respuesta, barra por barra y sin tapar las que sólo sabe el endpoint.
-      // La regla vive en cuotaGuardada(): la usan también --mejor y --aviso.
-      const sensor = statuslineEnCache(perfil.nombre);
-      let cuota = cuotaGuardada(perfil);
+      // La regla vive en cuotaDeCuenta(): la usan también --mejor y --aviso.
+      let cuota = cuotaDeCuenta(perfiles);
       let notaRefresco: string | null = null;
       if (o.refrescar) {
-        const fresca = await consultarCuota(perfil);
-        if (fresca.estado === 'ok') {
-          cuota = superponer(fresca, sensor);
-          guardarEndpoint(perfil.nombre, fresca);
-        } else notaRefresco = frase(fresca, perfil.directorio);
+        const r = await consultarCuotaDeCuenta(perfiles);
+        if (r.cuota.estado === 'ok') {
+          cuota = superponer(r.cuota, statuslineDeCuenta(perfiles));
+          guardarEndpointDeCuenta(perfiles, r.cuota);
+        } else notaRefresco = frase(r.cuota, r.perfil.directorio);
       }
 
       // Cada lectura alimenta la serie que hace posible la proyección. Se
@@ -786,16 +795,20 @@ async function medir(o: Opciones): Promise<FilaPerfil[]> {
       // una sola muestra.
       let proyeccion: Proyeccion | null = null;
       if (cuota.estado === 'ok') {
-        const lecturas: Lectura[] = cuota.ventanas.map((v) => ({
-          perfil: perfil.nombre,
+        const ok = cuota;
+        // En la serie de cada perfil de la cuenta, no sólo en la del que da el
+        // nombre: `--aviso` corre desde cualquiera y mira la suya, y el día que
+        // uno cambie de cuenta el otro sigue con su historia entera.
+        const lecturas: Lectura[] = perfiles.flatMap((p) => ok.ventanas.map((v) => ({
+          perfil: p.nombre,
           barra: claveBarra(v.clave, v.alcance),
           // Cada barra con SU instante: una que vino de una lectura anterior,
           // anotada con la hora de la statusline, metería en la serie un
           // número viejo como si fuera de ahora y aplanaría el ritmo.
-          medidoEn: v.medidaEn ?? cuota.medidoEn,
+          medidoEn: v.medidaEn ?? ok.medidoEn,
           porcentaje: v.porcentaje,
-          origen: origenDe(v, cuota),
-        }));
+          origen: origenDe(v, ok),
+        })));
         try {
           anotar(lecturas);
         } catch {
@@ -820,6 +833,7 @@ async function medir(o: Opciones): Promise<FilaPerfil[]> {
           localMedido: false,
           credencialVencida: cred.vencida,
           perfil,
+          perfiles,
           veredicto,
           cuota,
           notaRefresco,
@@ -832,23 +846,24 @@ async function medir(o: Opciones): Promise<FilaPerfil[]> {
           // Sí se mide incluso en --breve: es barato (un stat por transcripción,
           // sin parsear) y es justo lo que la barra necesita para decidir a qué
           // cuenta le pregunta la cuota.
-          ultimoUso: ultimaActividad(perfil),
+          ultimoUso: ultimaActividad(perfiles),
         };
       }
 
       // Las dos ventanas en una sola pasada: ver consumoEnVentanas().
-      const [c, v] = consumoEnVentanas(perfil, [desde, desdeVentana]) as [Consumo, Consumo];
+      const [c, v] = consumoEnVentanas(perfiles, [desde, desdeVentana]) as [Consumo, Consumo];
 
       return {
         producto: 'claude',
         localMedido: true,
         credencialVencida: cred.vencida,
         perfil,
+        perfiles,
         veredicto,
         cuota,
         notaRefresco,
         proyeccion,
-        archivos: transcripciones(perfil).length,
+        archivos: transcripciones(perfiles).length,
         requests: c.requests,
         tokens: totalTokens(c),
         tokensVentana: totalTokens(v),
@@ -857,7 +872,7 @@ async function medir(o: Opciones): Promise<FilaPerfil[]> {
         // solo significado. `c.ultimo` diría casi lo mismo pero sólo existe
         // cuando se parsearon las transcripciones, y entonces el valor
         // cambiaría de origen según la bandera.
-        ultimoUso: ultimaActividad(perfil),
+        ultimoUso: ultimaActividad(perfiles),
       };
     }),
   );
@@ -872,12 +887,46 @@ async function medir(o: Opciones): Promise<FilaPerfil[]> {
   ];
   // Descubrir todo y mostrar todo no son lo mismo: lo primero es la misión,
   // lo segundo es una preferencia.
-  const { filas, nota } = seleccionar(todas, configEfectiva());
+  const cfg = configEfectiva();
+  const { filas: visibles, nota } = seleccionar(todas, cfg);
   if (nota !== null && !o.json && !o.breve) console.error(tenue(`  (${nota} · ${RUTA_CONFIG})`));
+  // El nombre de la fila es el de un perfil que se ve: quien escondió `main` y
+  // dejó `work` tiene que encontrar `work`.
+  const filas = visibles.map((f): FilaPerfil => {
+    const perfil = f.perfiles?.find((p) => seVe(cfg, p.nombre));
+    return perfil === undefined ? f : { ...f, perfil };
+  });
   // Y acá, lo último: las dormidas al fondo. Ordenar es del núcleo y no de cada
   // pantalla — ninguno de los seis renderers ordena perfiles, así que con esto
   // alcanza para que el orden sea el mismo en todos.
   return ordenarPorRelevancia(filas, (f) => relevanciaDe(f, o));
+}
+
+/** Los nombres de los perfiles de una fila, con el que la nombra adelante. */
+function nombresDe(f: FilaPerfil): string[] {
+  const otros = (f.perfiles ?? []).map((p) => p.nombre).filter((n) => n !== f.perfil.nombre);
+  return [f.perfil.nombre, ...otros];
+}
+
+/** `.claude + .claude-work`: cómo se llama en la tabla una cuenta con dos perfiles. */
+const etiquetaDe = (f: FilaPerfil): string => nombresDe(f).join(' + ');
+
+/**
+ * Lo que se dice cuando varios perfiles están en la misma cuenta. null si es uno.
+ *
+ * Se juntan en una fila y se DICE: que dos perfiles compartan cuota puede ser a
+ * propósito o un `/login` que quedó en la cuenta equivocada, y si la segunda
+ * tarjeta desapareciera callada no habría cómo enterarse.
+ */
+function compartidaDe(f: FilaPerfil): { perfiles: readonly Perfil[]; nombre: string; frase: string } | null {
+  const perfiles = f.perfiles ?? [];
+  if (perfiles.length < 2) return null;
+  const nombre = nombresDe(f).map(nombreCorto).join(' + ');
+  return {
+    perfiles,
+    nombre,
+    frase: tr(`misma cuenta en ${perfiles.length} perfiles: ${nombre}`, `same account in ${perfiles.length} profiles: ${nombre}`),
+  };
 }
 
 /**
@@ -1010,7 +1059,14 @@ function pintar(filas: readonly FilaPerfil[], o: Opciones): void {
         : f.veredicto === tr('vencida', 'expired')
           ? amarillo
           : rojo;
-    console.log(`  ${negrita(relleno(f.perfil.nombre, 18))} ${relleno(cuenta, 30)}${plan}`);
+    console.log(`  ${negrita(relleno(etiquetaDe(f), 18))} ${relleno(cuenta, 30)}${plan}`);
+    const juntos = f.perfiles?.length ?? 1;
+    if (juntos > 1) {
+      console.log(`  ${relleno('', 18)} ${amarillo(tr(
+        `misma cuenta en ${juntos} perfiles: comparten esta cuota`,
+        `same account in ${juntos} profiles: they share this quota`,
+      ))}`);
+    }
     console.log(`  ${relleno('', 18)} ${tenue(tr('credencial: ', 'credential: '))}${colorCred(f.veredicto)}`);
 
     if (f.cuota.estado === 'ok') {
@@ -1065,9 +1121,9 @@ function pintar(filas: readonly FilaPerfil[], o: Opciones): void {
 
   if (plegadas.length > 0) {
     console.log(`  ${tenue(tr('dormidas · `qm --todas` las muestra enteras', 'dormant · `qm --todas` shows them in full'))}`);
-    const anchoNombre = Math.max(18, ...plegadas.map((f) => f.perfil.nombre.length + 1));
+    const anchoNombre = Math.max(18, ...plegadas.map((f) => etiquetaDe(f).length + 1));
     for (const f of plegadas) {
-      console.log(`    ${relleno(f.perfil.nombre, anchoNombre)} ${tenue(relevanciaDe(f, o).porque.join(' · '))}`);
+      console.log(`    ${relleno(etiquetaDe(f), anchoNombre)} ${tenue(relevanciaDe(f, o).porque.join(' · '))}`);
     }
     console.log();
   }
@@ -1080,7 +1136,7 @@ function pintar(filas: readonly FilaPerfil[], o: Opciones): void {
   const top = lider === null ? undefined : { f: lider, v: frenaDe(lider)! };
   if (top) {
     console.log(
-      `  ${negrita(tr('lo primero que te frena:', 'first to stop you:'))} ${top.f.perfil.nombre} · ${nombreVentana(top.v)} ${colorPct(top.v.porcentaje)(`${top.v.porcentaje.toFixed(0)}%`)}` +
+      `  ${negrita(tr('lo primero que te frena:', 'first to stop you:'))} ${etiquetaDe(top.f)} · ${nombreVentana(top.v)} ${colorPct(top.v.porcentaje)(`${top.v.porcentaje.toFixed(0)}%`)}` +
         (top.v.reinicia ? tenue(` · ${reinicio(top.v.reinicia.getTime() - Date.now())}`) : ''),
     );
     console.log();
@@ -1180,7 +1236,7 @@ function pintarBreve(filas: readonly FilaPerfil[], o: Opciones, prefijo: readonl
     // sesión y la semanal general van sin nombre: son las que se esperan.
     const cual = v.alcance ?? (sinNombre(v) ? v.clave : null);
     partes.push(
-      `${nombreCorto(f.perfil.nombre)} ${colorPct(v.porcentaje)(`${viejo}${cifra}${aviso}`)}${cual === null ? '' : ` ${tenue(cual)}`}`,
+      `${nombresDe(f).map(nombreCorto).join('+')} ${colorPct(v.porcentaje)(`${viejo}${cifra}${aviso}`)}${cual === null ? '' : ` ${tenue(cual)}`}`,
     );
   }
   const todo = [...prefijo, ...(partes.length === 0 ? [tr('sin cuota en cache', 'no quota in cache')] : partes)];
@@ -1331,6 +1387,16 @@ function comoJson(filas: readonly FilaPerfil[], o: Opciones): unknown {
       perfil: f.perfil.nombre,
       directorio: redactar(o, f.perfil.directorio),
       cuenta: redactar(o, f.perfil.cuenta?.email ?? null),
+      // Los demás perfiles logueados en esta misma cuenta, con la frase hecha.
+      // null en el caso normal, que es un perfil por cuenta.
+      compartida: ((): unknown => {
+        const c = compartidaDe(f);
+        return c === null ? null : {
+          perfiles: c.perfiles.map((p) => ({ perfil: p.nombre, directorio: redactar(o, p.directorio) })),
+          nombre: c.nombre,
+          frase: c.frase,
+        };
+      })(),
       // `plan` es el identificador de siempre (`claude_max`, `team_tier_1`) y
       // no cambia de significado; `planNombre` es lo que se dibuja: «Ultra ·
       // 20x». Campo nuevo y no `plan` reescrito, para no mover `esquema`.
@@ -1539,31 +1605,33 @@ if (process.argv.includes('--calentar') || process.argv.includes('--calentar-cod
   // decir nada es un número viejo sin explicación.
   const fallas: string[] = [];
   if (!soloCodex) {
-    for (const perfil of descubrirPerfiles()) {
-      if (cuentas !== null && !cuentaPedida(cuentas, perfil.nombre)) continue;
+    // Por cuenta y no por perfil: dos perfiles en la misma cuenta son la misma
+    // pregunta, y hacerla dos veces es la mitad del camino a un 429.
+    for (const perfiles of agruparPorCuenta(descubrirPerfiles())) {
+      if (cuentas !== null && !perfiles.some((p) => cuentaPedida(cuentas, p.nombre))) continue;
       // Una cuenta con lectura propia reciente no se vuelve a preguntar, y una
       // frenada por un 429 tampoco (ver src/core/pedir.ts). Ninguna de las dos
       // es una falla: la fresca ya tiene su número, la frenada lo tendrá.
-      const guardada = endpointEnCache(perfil.nombre);
+      const guardada = endpointDeCuenta(perfiles);
       const decision = decidirConsulta({
         ultimaLectura: guardada?.estado === 'ok' ? guardada.medidoEn : null,
         reinicios: guardada?.estado === 'ok' ? guardada.ventanas.map((v) => v.reinicia) : [],
-        frenadoHasta: frenadoHasta(perfil.nombre),
+        frenadoHasta: frenoDeCuenta(perfiles),
       }, Date.now());
       if (!decision.consultar) {
         bien = true;
         if (decision.porque === 'frenada') {
           const a = decision.hasta.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-          fallas.push(`${perfil.nombre}: ${tr(
+          fallas.push(`${perfiles.map((p) => p.nombre).join(' + ')}: ${tr(
             `el endpoint pidió esperar (HTTP 429): se vuelve a preguntar a las ${a}`,
             `the endpoint asked to wait (HTTP 429): asking again at ${a}`,
           )}`);
         }
         continue;
       }
-      const r = await consultarCuota(perfil);
+      const { cuota: r, perfil } = await consultarCuotaDeCuenta(perfiles);
       if (r.estado === 'ok') {
-        guardarEndpoint(perfil.nombre, r);
+        guardarEndpointDeCuenta(perfiles, r);
         bien = true;
       } else fallas.push(`${perfil.nombre}: ${frase(r, perfil.directorio)}`);
     }
@@ -1617,7 +1685,7 @@ if (process.argv.includes('--esperar')) {
   const umbral = Number(arg('umbral') ?? 80);
   const opts = { ...(parsearArgs([]) as Opciones), breve: true };
   for (;;) {
-    const filas = (await medir(opts)).filter((f) => cuenta === null || f.perfil.nombre.includes(cuenta));
+    const filas = (await medir(opts)).filter((f) => cuenta === null || nombresDe(f).some((n) => n.includes(cuenta)));
     if (filas.length === 0) {
       console.error(cuenta === null
         ? tr('no hay ninguna cuenta', 'there are no accounts')
@@ -1712,7 +1780,8 @@ if (opciones.statusline) {
   if (crudo.trim() !== '') {
     try {
       entradaStatusline = JSON.parse(crudo);
-      guardarStatusline(perfilDeLaStatusline(), entradaStatusline);
+      const cuenta = leerCuenta(directorioDeLaStatusline())?.id;
+      guardarStatusline(perfilDeLaStatusline(), entradaStatusline, new Date(), cuenta);
     } catch {
       // Una entrada que no es JSON no es motivo para no dibujar la línea.
     }

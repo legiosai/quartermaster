@@ -180,6 +180,11 @@ def corto(nombre: str) -> str:
     return nombre.removeprefix(".claude").lstrip("-") or "main"
 
 
+def nombre_de(p: dict) -> str:
+    """Cómo se llama una cuenta: su perfil, o «main + work» si está en varios."""
+    return (p.get("compartida") or {}).get("nombre") or corto(p.get("perfil") or "?")
+
+
 # ── el registro ──────────────────────────────────────────────────────────
 #
 # Este programa no anotaba NADA. Arrancado por el autostart queda como un scope
@@ -911,8 +916,11 @@ class VistaCuenta:
         cuota = p.get("cuota") or {}
         self.producto = marca_de(p)
         self.indice_color = indice_color
-        self.titulo = corto(p.get("perfil") or "?")
+        self.titulo = nombre_de(p)
         self.cuenta = p.get("cuenta")
+        # Los otros perfiles logueados en esta misma cuenta, dicho por qm. None
+        # en el caso normal: un perfil por cuenta.
+        self.compartida = (p.get("compartida") or {}).get("frase")
         # planNombre es el que se dibuja; `plan` queda para un qm anterior.
         self.plan = p.get("planNombre") or p.get("plan")
         self.hay_numero = cuota.get("estado") == "ok"
@@ -1119,6 +1127,13 @@ class VistaCuenta:
                                    ancho=der - nx - (w2 + 12 if self.cada else 0), elipsis=True)
                 if self.cada:
                     pluma.escribir(0, y, self.cada, 10.5, TEMA.terciario, derecha=der)
+            y += 15
+        # Varios perfiles en la misma cuenta van en una sola tarjeta, y se dice:
+        # puede ser a propósito o un login que quedó en la cuenta equivocada.
+        if self.compartida:
+            if cr is not None:
+                pluma.escribir(nx, y, self.compartida, 11, TEMA.secundario,
+                               ancho=der - nx, elipsis=True)
             y += 15
         y += 11
 
@@ -1673,7 +1688,7 @@ class VistaCuentaMini:
         cuota = p.get("cuota") or {}
         self.producto = marca_de(p)
         self.indice_color = indice_color
-        self.titulo = corto(p.get("perfil") or "?")
+        self.titulo = nombre_de(p)
         frena = cuota.get("frena") or {}
         proy = p.get("proyeccion")
         choca = bool(proy and proy.get("estado") == "sube" and proy.get("chocasAntesDelReinicio"))
@@ -1761,7 +1776,7 @@ class VistaRestoMini:
 def modelo_minimalista(datos: dict):
     vistas, sin_numero, dormidas, i = [], [], [], 0
     for p in datos.get("perfiles", []):
-        nombre = corto(p.get("perfil") or "?")
+        nombre = nombre_de(p)
         if (p.get("relevancia") or {}).get("dormida"):
             dormidas.append(nombre)
             continue
@@ -2076,7 +2091,7 @@ class VistaCuotas:
             return arriba + self.alto
         rule(0)
         glifo_producto(cr, marca_de(p), None, margen, arriba + (5 if self.con_titulos else 9), 16)
-        nombre = corto(p.get("perfil", "?"))
+        nombre = nombre_de(p)
         text(margen+22, 4 if self.con_titulos else 8, nombre, 12,
              bound=(ident-22 if self.valores and not self.con_titulos else ancho-2*margen-22), peso=Pango.Weight.MEDIUM)
         if not self.valores:
@@ -2154,7 +2169,7 @@ class VistaOtras:
             partes.append(f"{len(dormidas)} inactive")
         self.titulo = " · ".join(partes)
         self.perfiles = sin_numero + dormidas
-        self.nombres = " · ".join(corto(p.get("perfil") or "?") for p in self.perfiles)
+        self.nombres = " · ".join(nombre_de(p) for p in self.perfiles)
         self.alto = 46
 
     def medir(self, _pluma):
@@ -2200,7 +2215,7 @@ def modelo_panel(datos):
     for p in perfiles:
         cuota = p.get("cuota") or {}
         if cuota.get("estado") != "ok":
-            calladas.append((corto(p.get("perfil") or "?"),
+            calladas.append((nombre_de(p),
                              cuota.get("frase") or "No quota reading",
                              int((p.get("local") or {}).get("tokens") or 0)))
             continue
