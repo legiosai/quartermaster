@@ -1,14 +1,14 @@
 {
-  "generado": "2026-12-23T18:38:26.901Z",
+  "generado": "2026-12-24T18:16:35.863Z",
   "resumen": {
     "humanasHastaHoy": {
-      "npm": 1661,
-      "github": 269
+      "npm": 1676,
+      "github": 270
     },
     "estaSemana": {
-      "desde": "2026-12-16",
-      "npm": 180,
-      "github": 28
+      "desde": "2026-12-17",
+      "npm": 138,
+      "github": 29
     },
     "sinContador": {
       "brew": 13,
@@ -16,12 +16,12 @@
     },
     "llegaron": 24,
     "estrellas": 11,
-    "cobertura": "faltan 4 de 99 días",
+    "cobertura": "faltan 4 de 100 días",
     "nota": "npm publica sus números con uno o dos días de atraso; los últimos dos días siempre están incompletos."
   },
   "npm": {
-    "total": 6929,
-    "enDiasSinPublicar": 1661,
+    "total": 6944,
+    "enDiasSinPublicar": 1676,
     "porPublicacion": 176,
     "dias": [
       {
@@ -644,6 +644,12 @@
       },
       {
         "dia": "2026-12-23",
+        "descargas": 15,
+        "publicaciones": 0,
+        "humanas": 15
+      },
+      {
+        "dia": "2026-12-24",
         "descargas": 0,
         "publicaciones": 0,
         "humanas": 0
@@ -651,16 +657,16 @@
     ]
   },
   "github": {
-    "humanas": 269,
+    "humanas": 270,
     "porVersion": [
       {
         "version": "v0.1.32",
         "publicada": "2026-12-20",
-        "humanas": 9,
+        "humanas": 10,
         "adjuntos": {
           "exe": {
-            "bajadas": 4,
-            "netas": 0
+            "bajadas": 5,
+            "netas": 1
           },
           "zip": {
             "bajadas": 4,
@@ -1696,8 +1702,8 @@
   },
   "huecos": {
     "desde": "2026-09-16",
-    "esperados": 99,
-    "anotados": 95,
+    "esperados": 100,
+    "anotados": 96,
     "faltan": [
       "2026-10-05",
       "2026-11-30",
@@ -2180,6 +2186,11 @@
       "fecha": "2026-12-23",
       "npm": 1661,
       "github": 269
+    },
+    {
+      "fecha": "2026-12-24",
+      "npm": 1676,
+      "github": 270
     }
   ]
 }
