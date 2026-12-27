@@ -1,27 +1,27 @@
 {
-  "generado": "2026-12-26T17:17:27.549Z",
+  "generado": "2026-12-27T17:45:55.940Z",
   "resumen": {
     "humanasHastaHoy": {
-      "npm": 1722,
+      "npm": 1747,
       "github": 271
     },
     "estaSemana": {
-      "desde": "2026-12-19",
-      "npm": 102,
-      "github": 20
+      "desde": "2026-12-20",
+      "npm": 125,
+      "github": 16
     },
     "sinContador": {
-      "brew": 11,
-      "scoop": 61
+      "brew": 12,
+      "scoop": 64
     },
     "llegaron": 17,
     "estrellas": 11,
-    "cobertura": "faltan 4 de 102 días",
+    "cobertura": "faltan 4 de 103 días",
     "nota": "npm publica sus números con uno o dos días de atraso; los últimos dos días siempre están incompletos."
   },
   "npm": {
-    "total": 6990,
-    "enDiasSinPublicar": 1722,
+    "total": 7015,
+    "enDiasSinPublicar": 1747,
     "porPublicacion": 176,
     "dias": [
       {
@@ -662,6 +662,12 @@
       },
       {
         "dia": "2026-12-26",
+        "descargas": 25,
+        "publicaciones": 0,
+        "humanas": 25
+      },
+      {
+        "dia": "2026-12-27",
         "descargas": 0,
         "publicaciones": 0,
         "humanas": 0
@@ -1342,14 +1348,9 @@
   "interes": {
     "nota": "Nada de esto es una instalación. Es quién llegó, de dónde, y el único rastro que dejan brew y scoop.",
     "vistas": {
-      "total": 52,
+      "total": 48,
       "unicos": 17,
       "dias": [
-        {
-          "dia": "2026-12-12",
-          "vistas": 4,
-          "unicos": 2
-        },
         {
           "dia": "2026-12-13",
           "vistas": 1,
@@ -1414,13 +1415,18 @@
           "dia": "2026-12-25",
           "vistas": 0,
           "unicos": 0
+        },
+        {
+          "dia": "2026-12-26",
+          "vistas": 0,
+          "unicos": 0
         }
       ]
     },
     "referentes": [
       {
         "sitio": "github.com",
-        "vistas": 15,
+        "vistas": 14,
         "unicos": 3
       },
       {
@@ -1489,18 +1495,11 @@
     "canalesSinContador": {
       "brew": {
         "repo": "legiosai/homebrew-tap",
-        "total": 16,
-        "unicos": 14,
-        "enDiasSinRelease": 11,
+        "total": 17,
+        "unicos": 15,
+        "enDiasSinRelease": 12,
         "diasSinRelease": 13,
         "dias": [
-          {
-            "dia": "2026-12-12",
-            "clones": 0,
-            "unicos": 0,
-            "huboRelease": false,
-            "quietos": 0
-          },
           {
             "dia": "2026-12-13",
             "clones": 0,
@@ -1591,23 +1590,23 @@
             "unicos": 0,
             "huboRelease": false,
             "quietos": 0
+          },
+          {
+            "dia": "2026-12-26",
+            "clones": 1,
+            "unicos": 1,
+            "huboRelease": false,
+            "quietos": 1
           }
         ]
       },
       "scoop": {
         "repo": "legiosai/scoop-bucket",
-        "total": 88,
-        "unicos": 77,
-        "enDiasSinRelease": 61,
+        "total": 91,
+        "unicos": 80,
+        "enDiasSinRelease": 64,
         "diasSinRelease": 13,
         "dias": [
-          {
-            "dia": "2026-12-12",
-            "clones": 4,
-            "unicos": 4,
-            "huboRelease": false,
-            "quietos": 4
-          },
           {
             "dia": "2026-12-13",
             "clones": 2,
@@ -1698,6 +1697,13 @@
             "unicos": 4,
             "huboRelease": false,
             "quietos": 4
+          },
+          {
+            "dia": "2026-12-26",
+            "clones": 7,
+            "unicos": 7,
+            "huboRelease": false,
+            "quietos": 7
           }
         ]
       }
@@ -1709,8 +1715,8 @@
   },
   "huecos": {
     "desde": "2026-09-16",
-    "esperados": 102,
-    "anotados": 98,
+    "esperados": 103,
+    "anotados": 99,
     "faltan": [
       "2026-10-05",
       "2026-11-30",
@@ -2207,6 +2213,11 @@
     {
       "fecha": "2026-12-26",
       "npm": 1722,
+      "github": 271
+    },
+    {
+      "fecha": "2026-12-27",
+      "npm": 1747,
       "github": 271
     }
   ]
