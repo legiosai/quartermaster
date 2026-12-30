@@ -114,7 +114,17 @@ const TIPOS = new Map([
   ['.json', 'application/json; charset=utf-8'],
 ]);
 
+// Escuchar en 127.0.0.1 no alcanza: un nombre de afuera puede apuntar acá, y
+// para el navegador esa página y el tablero serían el mismo sitio. El puerto no
+// se mira, así un `ssh -L` a otro puerto sigue andando.
+const NOMBRES_LOCALES = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
+
 const servidor = http.createServer(async (pedido, respuesta) => {
+  if (!NOMBRES_LOCALES.test(pedido.headers.host ?? '')) {
+    respuesta.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' });
+    respuesta.end('Open the dashboard at 127.0.0.1 or localhost.\n');
+    return;
+  }
   const ruta = (pedido.url || '/').split('?')[0];
 
   if (ruta === '/api/estado') {
