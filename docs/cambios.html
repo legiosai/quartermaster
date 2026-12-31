@@ -304,6 +304,11 @@ footer a:hover{color:var(--texto)}
 <p>Install with <code>brew install legiosai/tap/quartermaster</code> or <code>npm install -g @legios/quartermaster</code>; the other channels are in the <a href="README.md">README</a>. Every version below is a git tag and a GitHub release.</p>
 <p>Each entry says what a user would notice. Refactors, tests and CI work are left out unless they changed what you see.</p>
 <hr>
+<h2 id="v0.1.33">v0.1.33 — 2026-12-31</h2>
+<h3>Fixed</h3>
+<ul>
+<li><strong>The local dashboard answers only to this computer's own names.</strong> <code>qm-web</code> listened on 127.0.0.1 but answered to any host name, so a page from another site could point a name at your machine and read what the dashboard shows: the e-mail, folder, plan and usage of each account. Keys and tokens are not part of it. It now answers at <code>127.0.0.1</code>, <code>localhost</code> and <code>[::1]</code> only, on any port, so an <code>ssh -L</code> tunnel keeps working.</li>
+</ul>
 <h2 id="v0.1.32">v0.1.32 — 2026-12-20</h2>
 <h3>Added</h3>
 <ul>

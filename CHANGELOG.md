@@ -15,6 +15,17 @@ out unless they changed what you see.
 
 ---
 
+## v0.1.33 — 2026-12-31
+
+### Fixed
+
+- **The local dashboard answers only to this computer's own names.** `qm-web`
+  listened on 127.0.0.1 but answered to any host name, so a page from another
+  site could point a name at your machine and read what the dashboard shows:
+  the e-mail, folder, plan and usage of each account. Keys and tokens are not
+  part of it. It now answers at `127.0.0.1`, `localhost` and `[::1]` only, on
+  any port, so an `ssh -L` tunnel keeps working.
+
 ## v0.1.32 — 2026-12-20
 
 ### Added
