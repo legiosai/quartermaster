@@ -107,7 +107,21 @@ export function leerCuenta(directorio: string): Cuenta | null {
     organizacion: (oauth['organizationName'] as string) ?? null,
     plan,
     planNombre: nombrePlan(oauth, plan),
+    id: idDeCuenta(oauth),
   };
+}
+
+/**
+ * Persona + organización, o null si falta una: ante la duda, son dos cuentas.
+ *
+ * Va como hash porque se escribe al lado de cada lectura guardada, y un cache no
+ * tiene por qué llevar los identificadores de nadie: sólo hace falta comparar.
+ */
+function idDeCuenta(oauth: Record<string, unknown>): string | null {
+  const persona = texto(oauth['accountUuid']);
+  const organizacion = texto(oauth['organizationUuid']);
+  if (persona === null || organizacion === null) return null;
+  return createHash('sha256').update(`${persona}/${organizacion}`).digest('hex').slice(0, 16);
 }
 
 /** Un string con algo adentro, o null. `''` y `null` valen lo mismo: nada. */
@@ -230,4 +244,38 @@ export function descubrirPerfiles(): Perfil[] {
     porDefecto: directorio === porDefecto,
     cuenta: leerCuenta(directorio),
   }));
+}
+
+/**
+ * Los perfiles, juntados por la cuenta en la que están logueados.
+ *
+ * La cuota es de la cuenta y no del directorio. El 2026-12-23 un `/login` en el
+ * perfil personal había quedado en la cuenta de trabajo, y `qm` mostraba dos
+ * tarjetas con el mismo 61 %: parecían dos cuotas y era una, contada dos veces.
+ *
+ * Cada grupo conserva el orden de descubrimiento, así que el primero es siempre
+ * el mismo y sirve de nombre estable. Un perfil sin `id` queda solo: juntar dos
+ * que no se sabe si son la misma escondería una cuenta, que es el bug que
+ * originó este repo.
+ */
+export function agruparPorCuenta(perfiles: readonly Perfil[]): Perfil[][] {
+  const grupos: Perfil[][] = [];
+  const porId = new Map<string, Perfil[]>();
+  for (const p of perfiles) {
+    const id = p.cuenta?.id ?? null;
+    const grupo = id === null ? undefined : porId.get(id);
+    if (grupo !== undefined) {
+      grupo.push(p);
+      continue;
+    }
+    const nuevo = [p];
+    grupos.push(nuevo);
+    if (id !== null) porId.set(id, nuevo);
+  }
+  return grupos;
+}
+
+/** Todos los perfiles que están en la misma cuenta que éste, él incluido. */
+export function mismaCuenta(perfil: Perfil, todos: readonly Perfil[]): Perfil[] {
+  return agruparPorCuenta(todos).find((g) => g.some((p) => p.directorio === perfil.directorio)) ?? [perfil];
 }

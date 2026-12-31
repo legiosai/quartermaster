@@ -14,7 +14,7 @@ import { homedir } from 'node:os';
 import { sep } from 'node:path';
 import { usosDesde } from '../adapters/transcripciones.ts';
 import { DIRECTORIO_CODEX, hayCodex, usosCodex } from '../adapters/codex.ts';
-import { RUTA_CONFIG, seleccionar, type Config } from '../core/config.ts';
+import { RUTA_CONFIG, seleccionar, seVe, type Config } from '../core/config.ts';
 import {
   CONTEXTO_GRANDE,
   PESOS,
@@ -27,7 +27,7 @@ import {
   type Registros,
 } from '../core/desglose.ts';
 import { tr } from '../core/idioma.ts';
-import { descubrirPerfiles } from '../core/perfiles.ts';
+import { agruparPorCuenta, descubrirPerfiles } from '../core/perfiles.ts';
 import { encabezadoDesglose, fraseConsejo, lineasCuenta, type CuentaDesglose } from '../render/desglose.ts';
 import { tenue } from '../render/barras.ts';
 
@@ -64,6 +64,8 @@ export interface OpcionesDesglose {
 interface Fuente {
   readonly producto: 'claude' | 'codex';
   readonly perfil: { readonly nombre: string; readonly directorio: string };
+  /** Todos los perfiles de la cuenta, cuando es más de uno. */
+  readonly perfiles?: readonly { readonly nombre: string; readonly directorio: string }[];
   readonly leer: (desde: Date) => Registros;
   readonly informaEscrituras: boolean;
   readonly separaSubagentes: boolean;
@@ -76,10 +78,11 @@ interface Medida extends CuentaDesglose {
 
 /** Todas las cuentas que tienen transcripciones con usage por request. */
 function fuentes(o: OpcionesDesglose): Fuente[] {
-  const salida: Fuente[] = descubrirPerfiles().map((perfil) => ({
+  const salida: Fuente[] = agruparPorCuenta(descubrirPerfiles()).map((perfiles) => ({
     producto: 'claude' as const,
-    perfil,
-    leer: (desde: Date) => usosDesde(perfil, desde),
+    perfil: perfiles[0]!,
+    perfiles,
+    leer: (desde: Date) => usosDesde(perfiles, desde),
     informaEscrituras: true,
     separaSubagentes: true,
   }));
@@ -138,15 +141,17 @@ export function medirDesglose(o: OpcionesDesglose, cfg: Config): { cuentas: Medi
   const { filas, nota } = seleccionar(fuentes(o), cfg);
   const etiqueta = etiquetador(o.redactado);
   const cuentas = filas.map((f): Medida => {
+    const perfil = f.perfiles?.find((p) => seVe(cfg, p.nombre)) ?? f.perfil;
     const t0 = performance.now();
     const registros = f.leer(desde);
     const desglose = desglosar(registros);
     const ms = performance.now() - t0;
     return {
       producto: f.producto,
-      nombre: f.perfil.nombre,
-      ruta: f.perfil.directorio,
-      directorio: conTilde(f.perfil.directorio),
+      nombre: perfil.nombre,
+      ruta: perfil.directorio,
+      directorio: conTilde(perfil.directorio),
+      compartidaCon: (f.perfiles ?? []).map((p) => p.nombre).filter((n) => n !== perfil.nombre),
       desglose: conEtiquetas(desglose, etiqueta),
       informaEscrituras: f.informaEscrituras,
       separaSubagentes: f.separaSubagentes,
@@ -189,6 +194,8 @@ export function desgloseJson(
         producto: c.producto,
         perfil: c.nombre,
         directorio: o.redactado ? c.directorio : c.ruta,
+        // Los otros perfiles de la misma cuenta: su consumo está sumado acá.
+        compartidaCon: c.compartidaCon ?? [],
         informaEscrituras: c.informaEscrituras,
         separaSubagentes: c.separaSubagentes,
         lectura: { archivos: c.archivos, ms: Math.round(c.ms) },

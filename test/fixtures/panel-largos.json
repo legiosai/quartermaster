@@ -24,6 +24,14 @@
             "perfil": ".claude-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-",
             "directorio": "~/.claude",
             "cuenta": "una.direccion.de.correo.francamente.absurda@subdominio.ejemplo.com",
+            "compartida": {
+                "perfiles": [
+                    { "perfil": ".claude-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-", "directorio": "~/.claude-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-" },
+                    { "perfil": ".claude-otro-perfil-con-un-nombre-larguisimo", "directorio": "~/.claude-otro-perfil-con-un-nombre-larguisimo" }
+                ],
+                "nombre": "nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo- + otro-perfil-con-un-nombre-larguisimo",
+                "frase": "same account in 2 profiles: nombre-larguisimo-nombre-larguisimo-nombre-larguisimo-nombre-larguisimo- + otro-perfil-con-un-nombre-larguisimo"
+            },
             "plan": "plan_con_un_nombre_interminable_v2",
             "credencial": "vigente (5h53m)",
             "cuota": {

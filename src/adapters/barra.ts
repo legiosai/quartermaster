@@ -169,9 +169,15 @@ function salida(cmd: string, args: readonly string[], ms = 4000): number {
   }
 }
 
+/**
+ * La barra de macOS como proceso: el comando EMPIEZA con la ruta del binario. Sin
+ * el ancla también es «la barra» un editor o un `tail` que tenga la ruta abierta.
+ */
+export const PATRON_BARRA_MAC = '^[^ ]*/quartermaster/qm-barra( |$)';
+
 /** El proceso del item, por su ruta: el binario se llama distinto en cada plataforma. */
 function corriendo(plataforma: string): boolean {
-  const patron = plataforma === 'linux' ? 'quartermaster/bin/qm-indicator' : 'quartermaster/qm-barra';
+  const patron = plataforma === 'linux' ? 'quartermaster/bin/qm-indicator' : PATRON_BARRA_MAC;
   return sale0('pgrep', ['-f', patron]);
 }
 

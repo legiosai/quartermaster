@@ -31,6 +31,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { deOtraCuenta } from './cache-endpoint.ts';
 import { rutaEnCache, rutaParaLeer } from './directorio-cache.ts';
 import { parsearUtilizacion } from './utilizacion.ts';
 import type { ResultadoCuota, VentanaCuota } from '../core/tipos.ts';
@@ -38,6 +39,8 @@ import type { ResultadoCuota, VentanaCuota } from '../core/tipos.ts';
 const ARCHIVO = 'statusline.json';
 
 interface Guardado {
+  /** `Cuenta.id` de quien lo midió. Falta en lo que dejó un qm anterior. */
+  cuenta?: string;
   medidoEn: string;
   ventanas: (Omit<VentanaCuota, 'reinicia' | 'medidaEn'> & { reinicia: string | null })[];
 }
@@ -49,8 +52,13 @@ interface Guardado {
  * `descubrirPerfiles()`: el último tramo del directorio.
  */
 export function perfilDeLaStatusline(env: NodeJS.ProcessEnv = process.env): string {
+  return basename(directorioDeLaStatusline(env));
+}
+
+/** El directorio de ese mismo perfil: es de donde sale en qué cuenta está. */
+export function directorioDeLaStatusline(env: NodeJS.ProcessEnv = process.env): string {
   const dir = env['CLAUDE_CONFIG_DIR'];
-  return basename(dir ? resolve(dir) : join(homedir(), '.claude'));
+  return dir ? resolve(dir) : join(homedir(), '.claude');
 }
 
 /**
@@ -118,17 +126,25 @@ export function sinSesionesAtrasadas(
  * que guardar: una entrada sin `rate_limits` (API key, primer prompt, una
  * sesión que todavía no habló con la API) no pisa la lectura anterior.
  */
-export function guardarStatusline(perfil: string, entrada: unknown, ahora = new Date()): boolean {
+export function guardarStatusline(
+  perfil: string,
+  entrada: unknown,
+  ahora = new Date(),
+  cuenta: string | null = null,
+): boolean {
   const nuevas = ventanasDeStatusline(entrada);
   if (nuevas.length === 0) return false;
   try {
     const todo = leerTodo();
     const antes = todo[perfil];
-    const guardadas: VentanaCuota[] = Array.isArray(antes?.ventanas)
+    // Lo guardado de OTRA cuenta no se compara: con un reinicio más lejano le
+    // ganaría a la lectura de ahora, y quedaría pegado hasta ese reinicio.
+    const guardadas: VentanaCuota[] = Array.isArray(antes?.ventanas) && !deOtraCuenta(antes.cuenta, cuenta)
       ? antes.ventanas.map((v) => ({ ...v, reinicia: v.reinicia === null ? null : new Date(v.reinicia) }))
       : [];
     const ventanas = sinSesionesAtrasadas(guardadas, nuevas);
     todo[perfil] = {
+      ...(cuenta === null ? {} : { cuenta }),
       medidoEn: ahora.toISOString(),
       ventanas: ventanas.map((v) => ({ ...v, reinicia: v.reinicia?.toISOString() ?? null })),
     };
@@ -143,9 +159,9 @@ export function guardarStatusline(perfil: string, entrada: unknown, ahora = new 
   }
 }
 
-export function statuslineEnCache(perfil: string): ResultadoCuota | null {
+export function statuslineEnCache(perfil: string, cuenta: string | null = null): ResultadoCuota | null {
   const g = leerTodo()[perfil];
-  if (g === undefined) return null;
+  if (g === undefined || deOtraCuenta(g.cuenta, cuenta)) return null;
   const medidoEn = new Date(g.medidoEn);
   if (Number.isNaN(medidoEn.getTime()) || !Array.isArray(g.ventanas)) return null;
   return {

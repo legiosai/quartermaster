@@ -11,6 +11,8 @@ export interface CuentaDesglose {
   readonly producto: 'claude' | 'codex';
   readonly nombre: string;
   readonly directorio: string;
+  /** Los otros perfiles logueados en esta misma cuenta. Vacío casi siempre. */
+  readonly compartidaCon?: readonly string[];
   readonly desglose: Desglose;
   /** false si la cuenta no informa escrituras de cache: no hay reconstrucciones que medir. */
   readonly informaEscrituras: boolean;
@@ -196,7 +198,7 @@ export function fraseConsejo(c: Consejo, producto: 'claude' | 'codex'): string {
 export function lineasCuenta(c: CuentaDesglose, maxSesiones = 5, maxProyectos = 5): string[] {
   const d = c.desglose;
   const l: string[] = [];
-  l.push(`  ${negrita(c.nombre)} ${tenue(`· ${c.directorio}`)}`);
+  l.push(`  ${negrita([c.nombre, ...(c.compartidaCon ?? [])].join(' + '))} ${tenue(`· ${c.directorio}`)}`);
   if (d.requests === 0) {
     // Silencio es el bug: una cuenta sin nada que desglosar lo dice.
     l.push(

@@ -136,6 +136,11 @@ export function cuentaPedida(cuentas: ReadonlySet<string>, nombre: string): bool
   return estaEn([...cuentas], nombre);
 }
 
+/** ¿La configuración deja ver este nombre? */
+export function seVe(cfg: Config, nombre: string): boolean {
+  return (cfg.mostrar === null || estaEn(cfg.mostrar, nombre)) && !estaEn(cfg.ocultar, nombre);
+}
+
 /**
  * Aplica la selección. `mostrar` gana sobre `ocultar` cuando está.
  *
@@ -143,13 +148,13 @@ export function cuentaPedida(cuentas: ReadonlySet<string>, nombre: string): bool
  * un nombre mal escrito, y quedarse con una pantalla vacía y sin explicación
  * es el bug que este repo existe para no cometer.
  */
-export function seleccionar<T extends { perfil: { nombre: string } }>(
+export function seleccionar<T extends { perfil: { nombre: string }; perfiles?: readonly { nombre: string }[] }>(
   filas: readonly T[],
   cfg: Config,
 ): { filas: T[]; nota: string | null } {
-  let salida = [...filas];
-  if (cfg.mostrar !== null) salida = salida.filter((f) => estaEn(cfg.mostrar!, f.perfil.nombre));
-  salida = salida.filter((f) => !estaEn(cfg.ocultar, f.perfil.nombre));
+  // Una fila con varios perfiles en la misma cuenta se ve si se ve CUALQUIERA:
+  // esconder `work` no puede llevarse puesto a `main` porque compartan cuota.
+  const salida = filas.filter((f) => (f.perfiles ?? [f.perfil]).some((p) => seVe(cfg, p.nombre)));
   if (salida.length === 0 && filas.length > 0) {
     return {
       filas: [...filas],

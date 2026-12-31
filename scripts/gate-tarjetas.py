@@ -46,6 +46,9 @@ def main() -> int:
     if not cabecera_correcta(m):
         return 1
 
+    if not compartida_dicha(m, pluma):
+        return 1
+
     print(f"tarjetas: la más alta es {nombre} con {alto} px, bajo el techo de {TECHO}; "
           f"y nada se sale del margen")
     print("cabecera: está, y la encabeza una cuenta despierta")
@@ -105,6 +108,22 @@ def cabecera_correcta(m) -> bool:
     if cabecera.cuenta in {m.corto(x) for x in dormidas}:
         print(f"GATE ROJO: encabeza «{cabecera.cuenta}», que está dormida. Una "
               f"cuenta que nadie usa no puede ser «lo primero que te frena».",
+              file=sys.stderr)
+        return False
+    return True
+
+
+def compartida_dicha(m, pluma) -> bool:
+    """Que la tarjeta de una cuenta con varios perfiles lo diga.
+
+    qm los junta en una sola. Si el renglón no se dibujara, el segundo perfil
+    desaparecería sin explicación, que es peor que la tarjeta repetida.
+    """
+    p = m.leer_desde("test/fixtures/panel-largos.json")["perfiles"][0]
+    con = m.VistaCuenta(p, 0).medir(pluma)
+    sin = m.VistaCuenta({k: v for k, v in p.items() if k != "compartida"}, 0).medir(pluma)
+    if con <= sin:
+        print("GATE ROJO: la tarjeta no dice que la cuenta está en varios perfiles",
               file=sys.stderr)
         return False
     return True

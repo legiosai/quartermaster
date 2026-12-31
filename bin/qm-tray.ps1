@@ -380,6 +380,12 @@ function Corto([string]$nombre) {
   return $n
 }
 
+# Cómo se llama una cuenta: su perfil, o «main + work» si está en varios.
+function NombreDe($p) {
+  if ($p.PSObject.Properties['compartida'] -and $p.compartida) { return [string]$p.compartida.nombre }
+  return Corto $p.perfil
+}
+
 function Dur([int]$segundos) {
   # La escalera de duración del proyecto. El canon es duracion() en
   # src/render/barras.ts —por donde pasa todo lo que imprime el CLI— y está
@@ -1535,7 +1541,7 @@ function FilaCuotas($p, $cols) {
       }
       $part.bmp.Tag = 'Quota remaining'
     } else {
-      $name = Corto $p.perfil
+      $name = NombreDe $p
       $spoken = @($name)
       GlifoProducto $g (MarcaDe $p) ([bool]$script:MenuOscuro) $IX 7 15
       $labelWidth = if ($rows.Count -and -not $stacked) { $nameWidth-20 } else { $ANCHO_CONTENIDO-20 }
@@ -1848,8 +1854,11 @@ function ModeloCuenta($p, [int]$indice) {
   return @{
     producto    = (MarcaDe $p)
     indice      = $indice
-    titulo      = (Corto $p.perfil)
+    titulo      = (NombreDe $p)
     cuenta      = $(if ($p.PSObject.Properties['cuenta'] -and $p.cuenta) { [string]$p.cuenta } else { $null })
+    # Los otros perfiles logueados en esta misma cuenta, dicho por qm. $null en el
+    # caso normal, y también con un qm anterior, que no manda el campo.
+    compartida  = $(if ($p.PSObject.Properties['compartida'] -and $p.compartida) { [string]$p.compartida.frase } else { $null })
     plan        = $plan
     leida       = $leida
     vieja       = $vieja
@@ -1923,6 +1932,12 @@ function RecorrerCuenta($g, $m, [bool]$dibujar) {
       }
       if ($m.cada) { Escribir $g $m.cada 0 $y $script:FChica $script:Tinta3 $der }
     }
+    $y += 15
+  }
+  # Varios perfiles en la misma cuenta van en una sola tarjeta, y se dice: puede
+  # ser a propósito o un login que quedó en la cuenta equivocada.
+  if ($m.compartida) {
+    if ($dibujar) { Escribir $g $m.compartida $nx $y $script:FSub $script:Tinta2 -1 ($der - $nx) }
     $y += 15
   }
   $y += 10

@@ -47,6 +47,16 @@ RAIZ=$(cd "$(dirname "$AQUI")/.." && pwd)
 # la escribe quien la quiere.
 PLIST="$HOME/Library/LaunchAgents/com.legios.quartermaster.barra.plist"
 
+FUENTE="$RAIZ/bin/qm-barra.swift"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/quartermaster"
+BINARIO="$CACHE/qm-barra"
+
+# El proceso de la barra es el que EMPIEZA con la ruta del binario. Sin el ancla,
+# `pgrep -f` encuentra a cualquiera que la nombre —un editor, un `tail`, un script
+# que la espera— y la barra decía «ya está andando» y salía sin que hubiera
+# ninguna. Pasó el 2026-12-23 al reiniciarla después de un `brew upgrade`.
+PATRON="^$(printf '%s' "$BINARIO" | sed 's/[][\\.^$*+?(){}|]/\\&/g')( |\$)"
+
 case "$1" in
   --instalar-arranque)
     mkdir -p "$(dirname "$PLIST")"
@@ -70,15 +80,11 @@ PLISTEOF
   --sacar-arranque)
     launchctl unload "$PLIST" 2>/dev/null || true
     rm -f "$PLIST"
-    pkill -f "quartermaster/qm-barra" 2>/dev/null || true
+    pkill -f "$PATRON" 2>/dev/null || true
     echo "sacada del arranque automático."
     exit 0
     ;;
 esac
-
-FUENTE="$RAIZ/bin/qm-barra.swift"
-CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/quartermaster"
-BINARIO="$CACHE/qm-barra"
 
 mkdir -p "$CACHE"
 if [ ! -x "$BINARIO" ] || [ "$FUENTE" -nt "$BINARIO" ]; then
@@ -87,9 +93,9 @@ if [ ! -x "$BINARIO" ] || [ "$FUENTE" -nt "$BINARIO" ]; then
 fi
 
 # Uno solo: dos items iguales en la barra no le sirven a nadie.
-if pgrep -f "$BINARIO" >/dev/null 2>&1; then
+if pgrep -f "$PATRON" >/dev/null 2>&1; then
   echo "qm-barra ya está andando (mirá arriba a la derecha)." >&2
-  echo "Para reiniciarlo: pkill -f qm-barra && qm-barra" >&2
+  echo "Para reiniciarlo: pkill -x qm-barra && qm-barra" >&2
   exit 0
 fi
 

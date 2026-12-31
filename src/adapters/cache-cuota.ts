@@ -32,6 +32,12 @@ export function cuotaEnCache(perfil: Perfil): ResultadoCuota {
   if (typeof cache !== 'object' || cache === null) return { estado: 'sin-cache' };
   const c = cache as Record<string, unknown>;
 
+  // Después de un `/login` el cache sigue siendo el de la cuenta anterior hasta
+  // que Claude Code vuelve a preguntar. Trae escrito de quién es: se le cree.
+  const deQuien = c['accountUuid'];
+  const actual = (config['oauthAccount'] as Record<string, unknown> | undefined)?.['accountUuid'];
+  if (typeof deQuien === 'string' && typeof actual === 'string' && deQuien !== actual) return { estado: 'sin-cache' };
+
   const ms = c['fetchedAtMs'];
   if (typeof ms !== 'number' || !Number.isFinite(ms)) {
     return { estado: 'ilegible', detalle: tr('cachedUsageUtilization sin fetchedAtMs', 'cachedUsageUtilization without fetchedAtMs') };
