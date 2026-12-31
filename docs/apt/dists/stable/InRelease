@@ -4,36 +4,36 @@ Hash: SHA512
 Architectures: all
 Codename: stable
 Components: main
-Date: Sun, 20 Dec 2026 14:30:33 +0000
+Date: Thu, 31 Dec 2026 19:17:19 +0000
 Description: quartermaster · Legios
 Label: quartermaster
 Origin: Legios
 Suite: stable
 MD5Sum:
- cb9bd2e739248cc4e504488efc273107             1075 main/binary-all/Packages
- 3c410a4e7ead2a1e08dc3834cc4d0183              738 main/binary-all/Packages.gz
+ 7a6ebed0c8adb37bb6aebad4fc73e1e7             1075 main/binary-all/Packages
+ f03b6067a4d713ba9cbbb8893e83653c              737 main/binary-all/Packages.gz
 SHA1:
- 043ce8cf1474f61903198d1cc36ede5cd3c02041             1075 main/binary-all/Packages
- 9573bf99c1e0c9665936ed2d076a0ffc8aecb1b6              738 main/binary-all/Packages.gz
+ 9bbf31a994e760f8440b6b695829f7c59bb88c5d             1075 main/binary-all/Packages
+ a783023538612db80d835a21950114dff29ece37              737 main/binary-all/Packages.gz
 SHA256:
- fa42607e870b9f2c95e6fe33f97b0ef2229da8b466677bb8e45c1a86cd589c8e             1075 main/binary-all/Packages
- 92658b460ae2715fefbdb412d599cb0eeeed5ae7d58d934cdd4a8e31b9c1382f              738 main/binary-all/Packages.gz
+ 3c7965655254d462866d473f4fc67ac9f1d7eeba882663ee76bee6290f4d61ce             1075 main/binary-all/Packages
+ 984eb7ae272b89cda941855cd257e569eaf4f5de216bef03bbc2d20535836a9f              737 main/binary-all/Packages.gz
 SHA512:
- 4faa110a364826cdd22169005c9a20268af321666fc648b6d7a0fa783349cd77eb457d3a55f6c646387848fe5966ba0de2cbd918375a6d0db5e8681e22b9f307             1075 main/binary-all/Packages
- 651d1f3e4e148347007f264a7e2b8ef4a50d683cc6cfd51fcc48c7aa70b8e972ef8e10915c1a912027669d188eff9cbdd0fe87b36f80bd553e7326e6ea972e60              738 main/binary-all/Packages.gz
+ 2a842dee23940c609b4eb7de890208bbdff43863a4af9a9cad6d9087b820f66d1d3ef9dd671d1ed7691b9f10eb5645c53b98bed3b91c771a76233b179214d858             1075 main/binary-all/Packages
+ 1c11fc41c9dc95044db57792c3e349495ab91fcf4c967329aaec38558f1f6467257aec972ad88e05b799e4a0479f042e0ac04e8e7d7ba42bfd342d12efb43d92              737 main/binary-all/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEE9azTggwkynMUjYUAepEb0czr62YFAmsn5okACgkQepEb0czr
-62apag//RPn/FkYNZcXi8Mp9V7HLFbhIreOSY3xqjo+/pfj1muDPeoQptVesK6D7
-K/YkvwzJV8cCRPYheO15iIsXCXytBiv1IJfm9GKYpK7Sw9c0yplK+Yv7S/t7i9ez
-6o+DfsU5o3gjc6u9rfmVhk+q1ITLO+DY9RfycF8GX5Qy8auvxJF8AyooR/doh3jV
-cPX3tGjKucBEZF7SgeRkOHxt+PpvSs2UVw0kO89mMt6hfkJ3gb+fQVUUodwgoziH
-xwLeYAp3QADN9ASK35xNrQe9NUcJPX8c7yp98ENA0E9BOB8Lvnb6oNhmAwrshaxO
-IifnUMAmBQ/7cBVJQZoPQZ36dfNGuvgUmWaSWISf1bb7LieKoZBmTyxid2cKm22w
-2fr+FisRNjTPT2LawNVsCCwCvBUntSCi7eO8+w0EnHZlNckFFHkZG6eJY1H5d9Ke
-76xVogiupOsEfcT21VhXwOyBPynNccrLIC5w3B0kuwUMLmDGkvGAejAoYGHAd857
-VoYDAKfm7P4AS8+GekjBQ8I8EUivpjB2I9A6n2eQYrfkPwNtosDKW6EV0BSmoQwO
-/xUq2q/BkJ7t8wVc2wA/YRFBqrjhdJkdIwa2UiYrs5xYWZTvgnLjd67JFp3Y5C8T
-JRcL7YzkkKwjA0dM4eg0x8cdQ9G3R5LyC0hNs591Cv7Mo6jksnY=
-=btpU
+iQIzBAEBCgAdFiEE9azTggwkynMUjYUAepEb0czr62YFAms2qj8ACgkQepEb0czr
+62Zd1Q/+PpI9XouejLpEAVNlLajmrrF8HZcbloBHT9IWaFkSZRGKQUe4L/PT8tZ5
+FyHO3lsK4yyH9CWW8b7eGmdCeuHWheR78MGX/ueVry9Pl8iWNpPmHbrDEUADqaW5
+NzSIf281uqPFUzrCGXEHxW895g1fO/FMpbeB1HS0+JqO6VO98Kwj9kRcfB9ngFva
+rc4CtUYZwtBoJ1rGQ0F9Lf5bDXuCiBTKqcUki1DwazTtOQKiMGUpMAG4EFep8Vnx
+Z9ZFCFj6paIXiAfu9ME2uY0zElVG6r7xyxTLKp0HVpBLxHBbewLtvA9BIo41Xson
+tfan9WTp/Vt1eYy0l2vCKTQSMK3VBFagTWi1eUnt51RUszLJA+X9nAZs+QGb51wu
+aD/ghD+lKkeVqgbRRyxmK2v+6Dt1R+tN8G0y88lCBP6UTy6uRd17UYNcP/OL3Ybn
+vHhjI2OBs3MUCKXvh8Q+IaE0BDczkekaqyZAwbMu4d8bKkUtdd2KXw7l9wreADHw
+XA0KYQMYOAyh1YaTNDb1lYHdyPQAdbQnQWjB+RvxFRBAsqNVYVgLAxz5QIWdBr1g
+sQhimKV7bAg6BqTxAkxq4t3xw1Qk67pCI4l1nqyyD8XoHoA/8p1czt5jsRBvzmS5
+Z2hiVSCYuM9hbQngLFX9WMhyCH9MHnETN8HFshehULpOJe7lSG8=
+=NZ0s
 -----END PGP SIGNATURE-----
